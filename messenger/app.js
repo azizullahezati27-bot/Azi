@@ -5,41 +5,25 @@ const SUPABASE_URL = 'https://vwapnekvffclveogeqkm.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_lrsWM95rZcWpuq1hN7a_wQ_pcQIObTV';
 const SHARED_AUTH_STORAGE_KEY = 'sb-vwapnekvffclveogeqkm-auth-token';
 const client = window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, { auth: { storageKey: SHARED_AUTH_STORAGE_KEY, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }) : null;
-const state = { user:null, authMode:'login', pendingPhone:'', conversations:[], activeConversationId:null, activePeer:null, realtime:null, searchTimer:null, call:null, callRoom:null, callJoining:false, callMuted:false, callCamera:false };
+const state = { user:null, conversations:[], activeConversationId:null, activePeer:null, realtime:null, searchTimer:null, call:null, callRoom:null, callJoining:false, callMuted:false, callCamera:false };
 const toast = message => { const el=$('toast'); if(!el)return; el.textContent=message; el.classList.add('show'); clearTimeout(toast.timer); toast.timer=setTimeout(()=>el.classList.remove('show'),2800); };
 function authMessage(message,isError=false){$('authMessage').textContent=message;$('authMessage').style.color=isError?'#e58d99':'var(--accent2)';}
-function setAuthMode(mode){state.authMode=mode;const signup=mode==='signup';$('loginTab').classList.toggle('active',!signup);$('signupTab').classList.toggle('active',signup);$('authNameWrap').hidden=!signup;$('authTitle').textContent=signup?'ثبت‌نام فقط در برنامهٔ اصلی AZi انجام می‌شود':'ورود به AZi Messenger';$('authSubmit').textContent=signup?'ثبت‌نام':'ورود';$('authPassword').autocomplete=signup?'new-password':'current-password';authMessage(signup?'با ایمیل یا شماره تلفن و رمز عبور ثبت‌نام کنید.':'با ایمیل یا شماره و رمز عبور حساب اصلی AZi وارد شوید.');}
 function showApp(user){state.user=user;$('authScreen').hidden=true;document.querySelector('.app-shell').classList.remove('hidden');$('accountBtn').textContent=(user.user_metadata?.display_name||user.email||user.phone||'A').trim()[0].toUpperCase();loadTheme();startRealtime();}
 function showAuth(){state.user=null;state.activeConversationId=null;state.activePeer=null;stopRealtime();document.querySelector('.app-shell').classList.add('hidden');$('authScreen').hidden=false;}
 async function submitAuth(){
  if(!client){authMessage('کتابخانه اتصال بارگذاری نشد؛ اینترنت را بررسی و صفحه را تازه کنید.',true);return;}
- const identifier=$('authIdentifier').value.trim(),password=$('authPassword').value,name=$('authName').value.trim();
+ const identifier=$('authIdentifier').value.trim(),password=$('authPassword').value;
  if(!identifier||!password){authMessage('ایمیل/شماره و رمز عبور را کامل کنید.',true);return;}
  if(password.length<6){authMessage('رمز عبور باید حداقل ۶ نویسه داشته باشد.',true);return;}
- const isEmail=identifier.includes('@');if(!isEmail&&!/^\+[1-9]\d{7,14}$/.test(identifier)){authMessage('شماره را با کد کشور وارد کنید؛ نمونه: +937XXXXXXXX',true);return;}
+ const isEmail=identifier.includes('@');
+ if(!isEmail&&!/^\\+[1-9]\\d{7,14}$/.test(identifier)){authMessage('شماره را با کد کشور وارد کنید؛ نمونه: +937XXXXXXXX',true);return;}
  $('authSubmit').disabled=true;$('authSubmit').textContent='در حال بررسی…';
  try{
-  let result;
-  if(state.authMode==='signup'){
-   if(!name){authMessage('نام نمایشی را وارد کنید.',true);return;}
-   const username=name.toLowerCase().replace(/[^a-z0-9_]/g,'').slice(0,24);
-   const payload={password,options:{data:{display_name:name,full_name:name,username}}};
-   if(isEmail)payload.email=identifier;else payload.phone=identifier;
-   result=await client.auth.signUp(payload);if(result.error)throw result.error;
-   if(result.data.session){showApp(result.data.user);await loadConversations();toast('حساب ایجاد شد.');}
-   else if(isEmail){$('authOtpWrap').hidden=true;$('verifyOtpBtn').hidden=true;authMessage('درخواست ثبت‌نام ثبت شد. صندوق ایمیل و پوشه هرزنامه را بررسی کنید؛ پس از تأیید وارد شوید.');}
-   else{state.pendingPhone=identifier;$('authOtpWrap').hidden=false;$('verifyOtpBtn').hidden=false;authMessage('کد تأیید درخواست شد. ارسال پیامک به تنظیمات ارائه‌دهنده SMS وابسته است.');}
-  }else{
-   result=await client.auth.signInWithPassword(isEmail?{email:identifier,password}:{phone:identifier,password});
-   if(result.error)throw result.error;showApp(result.data.user);await loadConversations();toast('ورود انجام شد.');
-  }
- }catch(error){authMessage(error.message||'ورود یا ثبت‌نام انجام نشد.',true);}
- finally{$('authSubmit').disabled=false;$('authSubmit').textContent=state.authMode==='signup'?'ثبت‌نام':'ورود';}
-}
-async function verifyPhoneOtp(){
- const token=$('authOtp').value.trim();if(!state.pendingPhone||!token){authMessage('شماره و کد تأیید را وارد کنید.',true);return;}
- try{$('verifyOtpBtn').disabled=true;const {data,error}=await client.auth.verifyOtp({phone:state.pendingPhone,token,type:'sms'});if(error)throw error;showApp(data.user);await loadConversations();toast('شماره تلفن تأیید شد.');$('authOtpWrap').hidden=true;$('verifyOtpBtn').hidden=true;}
- catch(error){authMessage(error.message||'تأیید شماره انجام نشد.',true);}finally{$('verifyOtpBtn').disabled=false;}
+  const {data,error}=await client.auth.signInWithPassword(isEmail?{email:identifier,password}:{phone:identifier,password});
+  if(error)throw error;
+  showApp(data.user);await loadConversations();toast('ورود انجام شد.');
+ }catch(error){authMessage(error.message||'ورود انجام نشد.',true);}
+ finally{$('authSubmit').disabled=false;$('authSubmit').textContent='ورود';}
 }
 function openModal(){$('modalBackdrop').classList.remove('hidden');$('newContactName').value='';$('contactResults').innerHTML='';$('newContactName').focus();}
 function closeModal(){$('modalBackdrop').classList.add('hidden');}
@@ -290,7 +274,7 @@ async function endGaopCall(){
 
 function shareLocation(){if(!navigator.geolocation){toast('موقعیت مکانی پشتیبانی نمی‌شود.');return;}navigator.geolocation.getCurrentPosition(pos=>{const url='https://maps.google.com/?q='+pos.coords.latitude.toFixed(5)+','+pos.coords.longitude.toFixed(5);$('messageInput').value=url;toast('پیوند موقعیت در کادر پیام قرار گرفت؛ برای ارسال دکمه ارسال را بزنید.');},()=>toast('دسترسی موقعیت رد شد یا دریافت موقعیت ممکن نشد.'),{enableHighAccuracy:true,timeout:12000});}
 function loadTheme(){const saved=localStorage.getItem('azi-messenger-theme')||localStorage.getItem('gaop-theme');document.body.classList.toggle('dark',saved==='dark');}
-$('authSubmit').addEventListener('click',submitAuth);$('authPassword').addEventListener('keydown',e=>{if(e.key==='Enter')submitAuth();});$('verifyOtpBtn').addEventListener('click',verifyPhoneOtp);
+$('authSubmit').addEventListener('click',submitAuth);$('authPassword').addEventListener('keydown',e=>{if(e.key==='Enter')submitAuth();});
 $('accountBtn').addEventListener('click',async()=>{if(!client)return;await client.auth.signOut();showAuth();authMessage('از حساب خارج شدید.');});
 $('newChatBtn').addEventListener('click',openModal);$('createChatBtn').addEventListener('click',searchPeople);$('newContactName').addEventListener('input',()=>{clearTimeout(state.searchTimer);state.searchTimer=setTimeout(searchPeople,450);});$('cancelModal').addEventListener('click',closeModal);$('modalClose').addEventListener('click',closeModal);$('modalBackdrop').addEventListener('click',e=>{if(e.target===$('modalBackdrop'))closeModal();});
 $('sendBtn').addEventListener('click',sendMessage);$('messageInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage();}});$('fileBtn').addEventListener('click',()=>{$('fileInput').accept='image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.txt';$('fileInput').click();});$('imageBtn').addEventListener('click',()=>{$('fileInput').accept='image/*,video/*';$('fileInput').click();});$('fileInput').addEventListener('change',async e=>{const file=e.target.files[0];e.target.value='';await uploadMedia(file);});$('recordBtn').addEventListener('click',toggleRecording);$('locationBtn').addEventListener('click',shareLocation);$('audioCallBtn').addEventListener('click',()=>startGaopCall('audio'));$('videoCallBtn').addEventListener('click',()=>startGaopCall('video'));$('callAccept').addEventListener('click',acceptGaopCall);$('callMute').addEventListener('click',toggleCallMute);$('callCamera').addEventListener('click',toggleCallCamera);$('callEnd').addEventListener('click',endGaopCall);$('callClose').addEventListener('click',endGaopCall);$('detailsBtn').addEventListener('click',()=>toast('شناسه مخاطب: @'+(state.activePeer?.username||'')));$('themeBtn').addEventListener('click',()=>{document.body.classList.toggle('dark');localStorage.setItem('azi-messenger-theme',document.body.classList.contains('dark')?'dark':'light');});$('searchInput').addEventListener('input',renderContactList);
