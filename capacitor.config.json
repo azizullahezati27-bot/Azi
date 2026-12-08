@@ -1,0 +1,13 @@
+{
+  "appId": "app.azi.mobile",
+  "appName": "AZi",
+  "webDir": "www",
+  "server": {
+    "url": "https://azizullahezati27-bot.github.io/Azi/",
+    "cleartext": false,
+    "allowNavigation": [
+      "azizullahezati27-bot.github.io"
+    ],
+    "androidScheme": "https"
+  }
+}
