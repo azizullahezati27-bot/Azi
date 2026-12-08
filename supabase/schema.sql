@@ -94,3 +94,41 @@ create policy "azi_app_media_public_read" on storage.objects for select to anon,
 create policy "azi_app_media_upload_own_folder" on storage.objects for insert to authenticated with check (bucket_id = 'azi-app-media' and (storage.foldername(name))[1] = (select auth.uid())::text);
 create policy "azi_app_media_update_own_folder" on storage.objects for update to authenticated using (bucket_id = 'azi-app-media' and (storage.foldername(name))[1] = (select auth.uid())::text) with check (bucket_id = 'azi-app-media' and (storage.foldername(name))[1] = (select auth.uid())::text);
 create policy "azi_app_media_delete_own_folder" on storage.objects for delete to authenticated using (bucket_id = 'azi-app-media' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+-- Secure audio/video call sessions for AZi. Realtime delivers incoming-call events.
+create table if not exists public.azi_app_calls (
+  id uuid primary key default gen_random_uuid(),
+  caller_id uuid not null references public.azi_app_profiles(id) on delete cascade,
+  callee_id uuid not null references public.azi_app_profiles(id) on delete cascade,
+  call_type text not null check (call_type in ('audio','video')),
+  status text not null default 'ringing' check (status in ('ringing','accepted','rejected','cancelled','ended','missed')),
+  created_at timestamptz not null default now(),
+  accepted_at timestamptz,
+  ended_at timestamptz,
+  constraint azi_app_calls_not_self check (caller_id <> callee_id)
+);
+create index if not exists azi_app_calls_caller_created_idx on public.azi_app_calls(caller_id, created_at desc);
+create index if not exists azi_app_calls_callee_created_idx on public.azi_app_calls(callee_id, created_at desc);
+alter table public.azi_app_calls enable row level security;
+drop policy if exists "azi_app_calls_select_participants" on public.azi_app_calls;
+create policy "azi_app_calls_select_participants" on public.azi_app_calls for select to authenticated
+using ((select auth.uid()) = caller_id or (select auth.uid()) = callee_id);
+drop policy if exists "azi_app_calls_insert_caller" on public.azi_app_calls;
+create policy "azi_app_calls_insert_caller" on public.azi_app_calls for insert to authenticated
+with check ((select auth.uid()) = caller_id and caller_id <> callee_id
+  and exists (select 1 from public.azi_app_profiles p where p.id = callee_id)
+  and status = 'ringing');
+drop policy if exists "azi_app_calls_update_participants" on public.azi_app_calls;
+create policy "azi_app_calls_update_participants" on public.azi_app_calls for update to authenticated
+using ((select auth.uid()) = caller_id or (select auth.uid()) = callee_id)
+with check ((select auth.uid()) = caller_id or (select auth.uid()) = callee_id);
+revoke all on public.azi_app_calls from anon, public;
+grant select, insert on public.azi_app_calls to authenticated;
+grant update (status, accepted_at, ended_at) on public.azi_app_calls to authenticated;
+do $$
+begin
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime'
+    and schemaname = 'public' and tablename = 'azi_app_calls') then
+    alter publication supabase_realtime add table public.azi_app_calls;
+  end if;
+end $$;
