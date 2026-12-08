@@ -132,3 +132,10 @@ begin
     alter publication supabase_realtime add table public.azi_app_calls;
   end if;
 end $$;
+
+-- Restrict call updates to status timestamps only, even when project default grants are broad.
+revoke all privileges on table public.azi_app_calls from anon, public, authenticated;
+revoke update (id, caller_id, callee_id, call_type, status, created_at, accepted_at, ended_at)
+  on table public.azi_app_calls from authenticated;
+grant select, insert on table public.azi_app_calls to authenticated;
+grant update (status, accepted_at, ended_at) on table public.azi_app_calls to authenticated;
