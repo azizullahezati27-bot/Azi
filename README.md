@@ -1,34 +1,46 @@
 # AZi — Social Network
 
-A mobile-friendly first prototype for the independent AZi social app.
+AZi is a mobile-friendly Persian/Dari social-network web app.
 
-## Included in this prototype
-- Responsive home feed and post composer
-- Text posts and image preview/upload (up to 3 MB)
-- Likes, comments, save posts, search, share
-- Light/dark appearance
-- Local browser persistence using localStorage
+## Live app
 
-## Run
-Open `index.html` in a modern browser, or enable GitHub Pages for this repository and select the `main` branch with `/(root)` as the publishing source.
+After GitHub Pages is enabled for the `main` branch with `/(root)`, open:
 
-## Important status
-This is a front-end prototype. Posts are stored only in the current browser. Real accounts, phone/email verification, cross-device synchronization, server-side media storage, notifications, messaging, and voice/video calls are not connected yet. Do not use this prototype to store sensitive information.
+`https://azizullahezati27-bot.github.io/Azi/`
 
-## Next implementation stage
-Connect a dedicated backend (authentication, database, storage, access policies) before enabling real multi-user features.
+## Implemented
 
+- Responsive RTL interface for mobile and desktop
+- Supabase email sign-up and sign-in
+- User profile records in the AZi-specific profile table
+- Online public feed with text and image posts
+- Image upload to the `azi-app-media` Storage bucket (JPEG, PNG, WebP, GIF; max 5 MB)
+- Likes, comments, saved posts, search, share, and deleting your own posts
+- Light and dark themes
+- Row Level Security policies on AZi app tables and media uploads
 
-## Supabase backend (setup in progress)
+## Backend arrangement
 
-The initial database schema is in `supabase/schema.sql`. It creates profiles, posts, comments, and likes with Row Level Security (RLS) policies.
+AZi currently uses the existing Supabase project configured for this account:
 
-### Connect a dedicated AZi Supabase project
+- Project ref: `vwapnekvffclveogeqkm`
+- AZi app tables: `azi_app_profiles`, `azi_app_posts`, `azi_app_comments`, `azi_app_post_likes`
+- Storage bucket: `azi-app-media`
 
-1. Create a **separate Supabase project for AZi** (do not reuse a database belonging to another app).
-2. Open the project's SQL Editor and run the complete contents of `supabase/schema.sql`.
-3. Copy the Project URL and the **publishable** API key from the project API settings.
-4. The frontend integration will use those two public values. Never put a `service_role` or secret key in browser code or GitHub.
-5. Enable the email authentication provider and configure the site's allowed redirect URLs before testing sign-up and sign-in.
+AZi's application data is separated by table and storage-bucket names. Existing AZI-wish tables and records were not deleted or renamed. **Supabase Auth is project-wide**, so accounts registered in another app using this exact Supabase project may share the same authentication identity. AZi's profile and social content remain in its own `azi_app_*` tables.
 
-The database schema is prepared, but the live database has **not** been changed and the website is **not yet connected**. The Supabase project currently visible in the connected account has a generic project name and may belong to another app, so it has intentionally not been modified.
+## Setup / security
+
+1. The database schema and storage policies are in `supabase/schema.sql`.
+2. The browser uses only the Supabase publishable key. Never put a `service_role` key or secret key in browser code, GitHub, or a public repository.
+3. Email confirmation behavior is controlled by the Supabase Auth settings. If confirmation is enabled, a new user must confirm the email before signing in.
+4. Public posts and public feed images are readable by anyone. Users can create, update, or delete only their own posts; comments and likes require an authenticated user. Storage uploads are restricted to the signed-in user's own folder.
+5. Configure the Supabase Auth Site URL and Redirect URLs to include the GitHub Pages address above.
+
+## Not yet included
+
+This web version does not currently provide SMS/phone-number authentication, private messaging, voice/video calls, live streaming, push notifications, a native Android APK, or a moderation/admin console. These require additional providers, server-side workflows, and testing before production release.
+
+## Local development
+
+Open `index.html` through a local web server (not necessarily by double-clicking the file) or publish with GitHub Pages. The page loads Supabase JS v2 from jsDelivr, so an internet connection is required.
