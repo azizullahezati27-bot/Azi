@@ -1,5 +1,5 @@
 'use strict';
-const CACHE_NAME = 'azi-messenger-static-v2';
+const CACHE_NAME = 'azi-messenger-static-v3';
 const STATIC_ASSETS = ['./app.css', './app.js', './manifest.json', './icon.svg'];
 const APP_SHELL = ['./index.html', ...STATIC_ASSETS];
 
