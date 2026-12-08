@@ -1,11 +1,12 @@
 'use strict';
 const CACHE_NAME = 'azi-messenger-static-v2';
 const STATIC_ASSETS = ['./app.css', './app.js', './manifest.json', './icon.svg'];
+const APP_SHELL = ['./index.html', ...STATIC_ASSETS];
 
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(STATIC_ASSETS))
+      .then(cache => cache.addAll(APP_SHELL))
       .then(() => self.skipWaiting())
   );
 });
@@ -30,15 +31,13 @@ self.addEventListener('fetch', event => {
 
   // Never cache API requests, authenticated data, signed media, or navigations.
   // Only cache the small, same-origin application assets listed above.
-  const assetPath = STATIC_ASSETS.find(path => new URL(path, self.location.href).pathname === url.pathname);
-  if (!assetPath) {
-    if (request.mode === 'navigate') {
-      event.respondWith(
-        fetch(request).catch(() => caches.match('./index.html'))
-      );
-    }
+  if (request.mode === 'navigate') {
+    event.respondWith(fetch(request).catch(() => caches.match('./index.html')));
     return;
   }
+
+  const assetPath = STATIC_ASSETS.find(path => new URL(path, self.location.href).pathname === url.pathname);
+  if (!assetPath) return;
 
   event.respondWith(
     caches.open(CACHE_NAME).then(async cache => {
