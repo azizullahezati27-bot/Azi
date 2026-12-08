@@ -1,7 +1,7 @@
--- AZi app schema for the existing shared Supabase project.
--- All AZi-specific tables use the azi_app_ prefix to avoid collisions
--- with the existing AZI-wish tables. This migration is non-destructive.
--- Authentication uses this Supabase project's shared auth.users account pool.
+-- AZi app schema for the shared Supabase project.
+-- AZi's app data is isolated in azi_app_* tables; existing app tables are preserved.
+-- Authentication is shared at the Supabase project level (auth.users).
+-- Safe to re-run: policies are dropped/recreated, tables/indexes use IF NOT EXISTS.
 
 create table if not exists public.azi_app_profiles (
   id uuid primary key references auth.users(id) on delete cascade,
@@ -49,6 +49,20 @@ alter table public.azi_app_posts enable row level security;
 alter table public.azi_app_comments enable row level security;
 alter table public.azi_app_post_likes enable row level security;
 
+drop policy if exists "azi_app_profiles_read" on public.azi_app_profiles;
+drop policy if exists "azi_app_profiles_insert_own" on public.azi_app_profiles;
+drop policy if exists "azi_app_profiles_update_own" on public.azi_app_profiles;
+drop policy if exists "azi_app_posts_read" on public.azi_app_posts;
+drop policy if exists "azi_app_posts_insert_own" on public.azi_app_posts;
+drop policy if exists "azi_app_posts_update_own" on public.azi_app_posts;
+drop policy if exists "azi_app_posts_delete_own" on public.azi_app_posts;
+drop policy if exists "azi_app_comments_read" on public.azi_app_comments;
+drop policy if exists "azi_app_comments_insert_own" on public.azi_app_comments;
+drop policy if exists "azi_app_comments_delete_own" on public.azi_app_comments;
+drop policy if exists "azi_app_likes_read" on public.azi_app_post_likes;
+drop policy if exists "azi_app_likes_insert_own" on public.azi_app_post_likes;
+drop policy if exists "azi_app_likes_delete_own" on public.azi_app_post_likes;
+
 create policy "azi_app_profiles_read" on public.azi_app_profiles for select to anon, authenticated using (true);
 create policy "azi_app_profiles_insert_own" on public.azi_app_profiles for insert to authenticated with check ((select auth.uid()) = id);
 create policy "azi_app_profiles_update_own" on public.azi_app_profiles for update to authenticated using ((select auth.uid()) = id) with check ((select auth.uid()) = id);
@@ -65,3 +79,18 @@ create policy "azi_app_likes_delete_own" on public.azi_app_post_likes for delete
 
 grant select on public.azi_app_profiles, public.azi_app_posts, public.azi_app_comments, public.azi_app_post_likes to anon;
 grant select, insert, update, delete on public.azi_app_profiles, public.azi_app_posts, public.azi_app_comments, public.azi_app_post_likes to authenticated;
+
+-- Public image bucket for public social-feed images (maximum 5 MB per file).
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('azi-app-media', 'azi-app-media', true, 5242880, array['image/jpeg','image/png','image/webp','image/gif'])
+on conflict (id) do update set public = excluded.public, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "azi_app_media_public_read" on storage.objects;
+drop policy if exists "azi_app_media_upload_own_folder" on storage.objects;
+drop policy if exists "azi_app_media_update_own_folder" on storage.objects;
+drop policy if exists "azi_app_media_delete_own_folder" on storage.objects;
+
+create policy "azi_app_media_public_read" on storage.objects for select to anon, authenticated using (bucket_id = 'azi-app-media');
+create policy "azi_app_media_upload_own_folder" on storage.objects for insert to authenticated with check (bucket_id = 'azi-app-media' and (storage.foldername(name))[1] = (select auth.uid())::text);
+create policy "azi_app_media_update_own_folder" on storage.objects for update to authenticated using (bucket_id = 'azi-app-media' and (storage.foldername(name))[1] = (select auth.uid())::text) with check (bucket_id = 'azi-app-media' and (storage.foldername(name))[1] = (select auth.uid())::text);
+create policy "azi_app_media_delete_own_folder" on storage.objects for delete to authenticated using (bucket_id = 'azi-app-media' and (storage.foldername(name))[1] = (select auth.uid())::text);
