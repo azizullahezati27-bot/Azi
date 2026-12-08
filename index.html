@@ -59,7 +59,10 @@ button,input,textarea{font:inherit}button{cursor:pointer}.top{height:68px;backgr
 'use strict';
 const SUPABASE_URL='https://vwapnekvffclveogeqkm.supabase.co';
 const SUPABASE_KEY='sb_publishable_lrsWM95rZcWpuq1hN7a_wQ_pcQIObTV';
-const BUCKET='azi-app-media';\nconst PRIVATE_BUCKET='azi-app-private';\nconst PRIVATE_MAX=20*1024*1024;\nconst PRIVATE_TYPES=new Set(['image/jpeg','image/png','image/webp','image/gif','application/pdf','text/plain','audio/webm','audio/ogg','audio/mp4','audio/mpeg']);
+const BUCKET='azi-app-media';
+const PRIVATE_BUCKET='azi-app-private';
+const PRIVATE_MAX=20*1024*1024;
+const PRIVATE_TYPES=new Set(['image/jpeg','image/png','image/webp','image/gif','application/pdf','text/plain','audio/webm','audio/ogg','audio/mp4','audio/mpeg']);
 const db=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
 let user=null,profile=null,posts=[],photoFile=null,filter='all',authMode='login',busy=false,followingIds=new Set(),activeChatId=null,messageRows=[],messageChannel=null,voiceRecorder=null,voiceChunks=[],activeCall=null,activeRoom=null,callChannel=null,callInboxChannel=null,callMicOn=true,callCameraOn=true,callConnecting=false;
