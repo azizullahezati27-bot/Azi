@@ -159,7 +159,7 @@ window.savePost=id=>{saved.has(id)?saved.delete(id):saved.add(id);localStorage.s
 window.deletePost=async id=>{const p=posts.find(x=>x.id===id);if(!p||p.author_id!==user?.id)return;if(!confirm('این پست و نظرهای وابسته حذف شود؟'))return;const {error}=await db.from('azi_app_posts').delete().eq('id',id).eq('author_id',user.id);if(error){toast(error.message);return}await loadFeed();toast('پست حذف شد')};
 window.sharePost=async id=>{const p=posts.find(x=>x.id===id);if(!p)return;const text='AZi — '+p.body;try{if(navigator.share)await navigator.share({title:'AZi',text,url:location.href});else{await navigator.clipboard.writeText(text+' '+location.href);toast('متن و پیوند کاپی شد')}}catch(e){}};
 $('search').addEventListener('input',render);
-document.querySelectorAll('.nav[data-filter]').forEach(n=>n.onclick=()=>{filter=n.dataset.filter;document.querySelectorAll('.nav[data-filter]').forEach(x=>x.classList.toggle('active',x===n));render()});
+document.querySelectorAll('.nav[data-filter]').forEach(n=>n.onclick=()=>{filter=n.dataset.filter;document.querySelectorAll('.nav[data-filter]').forEach(x=>x.classList.toggle('active',x===n));render();if(filter==='messages'){activeChatId=null;loadMessages()}});
 $('theme').onclick=()=>{document.body.classList.toggle('dark');localStorage.setItem('azi_dark',document.body.classList.contains('dark'))};if(localStorage.getItem('azi_dark')==='true')document.body.classList.add('dark');
 $('about').onclick=()=>toast('AZi یک شبکهٔ اجتماعی مستقل است. پست‌ها و حساب‌ها با Supabase مدیریت می‌شوند.');
 async function start(){
