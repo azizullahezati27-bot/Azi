@@ -139,3 +139,21 @@ revoke update (id, caller_id, callee_id, call_type, status, created_at, accepted
   on table public.azi_app_calls from authenticated;
 grant select, insert on table public.azi_app_calls to authenticated;
 grant update (status, accepted_at, ended_at) on table public.azi_app_calls to authenticated;
+
+-- Anonymous Auth sessions must not be allowed to place or join direct calls.
+drop policy if exists "azi_app_calls_select_participants" on public.azi_app_calls;
+create policy "azi_app_calls_select_participants" on public.azi_app_calls for select to authenticated
+using (coalesce((select auth.jwt()->>'is_anonymous') = 'false', false)
+  and ((select auth.uid()) = caller_id or (select auth.uid()) = callee_id));
+drop policy if exists "azi_app_calls_insert_caller" on public.azi_app_calls;
+create policy "azi_app_calls_insert_caller" on public.azi_app_calls for insert to authenticated
+with check (coalesce((select auth.jwt()->>'is_anonymous') = 'false', false)
+  and (select auth.uid()) = caller_id and caller_id <> callee_id
+  and exists (select 1 from public.azi_app_profiles p where p.id = callee_id)
+  and status = 'ringing');
+drop policy if exists "azi_app_calls_update_participants" on public.azi_app_calls;
+create policy "azi_app_calls_update_participants" on public.azi_app_calls for update to authenticated
+using (coalesce((select auth.jwt()->>'is_anonymous') = 'false', false)
+  and ((select auth.uid()) = caller_id or (select auth.uid()) = callee_id))
+with check (coalesce((select auth.jwt()->>'is_anonymous') = 'false', false)
+  and ((select auth.uid()) = caller_id or (select auth.uid()) = callee_id));
