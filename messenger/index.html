@@ -14,11 +14,8 @@
     <h1 id="authTitle">ورود به AZi Messenger</h1>
     <p class="auth-copy">با حساب اصلی AZi وارد شوید؛ ثبت‌نام در این پیام‌رسان انجام نمی‌شود.</p>
     
-    <label class="auth-label" id="authNameWrap" hidden>نام نمایشی<input id="authName" autocomplete="name" placeholder="نام شما"></label>
     <label class="auth-label">ایمیل یا شماره تلفن<input id="authIdentifier" autocomplete="username" placeholder="ایمیل یا شماره با کد کشور" dir="auto"></label>
     <label class="auth-label">رمز عبور<input id="authPassword" type="password" autocomplete="current-password" placeholder="رمز عبور"></label>
-    <label class="auth-label" id="authOtpWrap" hidden>کد تأیید پیامک<input id="authOtp" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="کد ارسال‌شده"></label>
-    <button class="secondary-btn auth-submit" id="verifyOtpBtn" hidden>تأیید شماره تلفن</button>
     <button class="primary-btn auth-submit" id="authSubmit">ورود</button>
     <p class="auth-message" id="authMessage" role="status" aria-live="polite">برای ورود از اطلاعات حساب AZi استفاده کنید.</p>
     <small class="auth-foot">برای ساخت حساب جدید، از برنامهٔ اصلی AZi استفاده کنید.</small>
@@ -29,7 +26,6 @@
 <main class="layout">
 <aside class="sidebar"><div class="sidebar-head"><div><p class="eyebrow">ارتباطات شما</p><h1>پیام‌ها</h1></div><button class="icon-btn" id="newChatBtn" title="گفت‌وگوی تازه" aria-label="گفت‌وگوی تازه">＋</button></div>
 <label class="search"><span>⌕</span><input id="searchInput" placeholder="جست‌وجوی مخاطب" autocomplete="off"></label>
-<div class="filter-row"><button class="filter active">همه</button><button class="filter">خوانده‌نشده</button><button class="filter">گروه‌ها</button></div>
 <div class="contact-list" id="contactList"><div class="empty-contacts"><span>✉</span><b>هنوز گفت‌وگویی ندارید</b><small>با شروع یک گفت‌وگو، مخاطبین شما اینجا نمایش داده می‌شوند.</small></div></div>
 <div class="sidebar-footer"><span class="online-dot"></span> ارتباطات خصوصی شما در یک جا</div></aside>
 <section class="chat-panel">
