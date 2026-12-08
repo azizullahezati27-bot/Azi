@@ -1,32 +1,27 @@
 # AZi Messenger
 
-AZi Messenger is a focused private-messaging web app. Its visual language is inspired by the AZi virtual project: pearl-grey daylight surfaces, smoky-navy night mode, restrained steel-blue accents, soft borders and compact controls. It is a separate communication experience, not a copy of the AZi social feed.
+AZi Messenger is a separate, RTL private-messaging app using the shared AZi Supabase account. Its interface uses pearl-grey daylight surfaces and a smoky-navy night theme.
 
-## Implemented in the current web build
-- Responsive RTL messaging interface.
-- Shared Supabase email/phone authentication flow (phone verification depends on SMS provider configuration).
-- Direct conversation lookup and creation through the configured Supabase RPC.
-- Conversation and text-message reads/writes with realtime updates.
-- Private image, video, audio and document uploads to the `aziwish-private-media` bucket.
-- Storage access restricted by Supabase RLS to authenticated members of each conversation; media is displayed through short-lived signed URLs.
-- Image, video and document attachments are configured to expire after 12 hours in metadata; actual object cleanup depends on the configured expiry job.
-- Browser microphone recording and upload of the recorded audio as a private voice attachment.
-- Location-link preparation through browser geolocation; the user must press Send to share the link.
-- AZi-inspired pearl light theme by default and smoky-navy dark theme.
+## Verified project configuration
+- Supabase project contains the messaging tables: `direct_conversations`, `direct_messages`, `direct_message_media`, and `gaop_calls`.
+- The `open_direct_conversation` and `register_direct_media_play` RPC functions are present.
+- The `gaop-call-token` Edge Function is deployed with JWT verification enabled. It checks the authenticated user, call membership, and accepted call state before issuing a short-lived LiveKit token.
+- The `aziwish-media-cleanup` Edge Function is deployed. The active `pg_cron` job named `aziwish-media-cleanup-every-10-seconds` invokes it every 10 seconds using a Vault-held token.
+- Private media is stored in `aziwish-private-media`; RLS policies restrict access to conversation members.
 
-## Not yet live / limitations
-- Audio/video calls: controls are placeholders until a secure LiveKit token endpoint and call signaling are deployed.
-- Voice-message playback is counted by the server; after the third play, the metadata schedules expiry in two minutes.
-- Automatic deletion of expired Storage objects still requires a scheduled cleanup process; metadata expiry alone does not remove the binary object.
+## App behavior
+- Sign-in only: users must use their existing AZi account. New account registration is done in the main AZi app.
+- The conversation list is limited to contacts with message, media, or call activity.
+- Text messages and media use Supabase with realtime updates.
+- Images, videos and documents are scheduled for deletion after 12 hours. Voice messages use server-side playback counting and expiry scheduling.
+- Location sharing prepares a map link; the user must press Send.
+- The service worker caches only same-origin static app assets. It does not cache Supabase/API responses, signed media, or authenticated data.
+
+## Remaining release checks
+- Test sign-in, messaging, attachments, and audio/video calls using two separate accounts and two devices.
+- Verify the cleanup job's recent execution results and confirm expired objects are removed from Storage.
 - End-to-end encryption and push notifications are not implemented.
-- Test with two separate accounts before treating the app as production-ready.
+- The current Android workflow produces a debug APK; a signed release build and Play Protect investigation are still required before public distribution.
 
 ## Deployment
-The current app is served from `/messenger/` in the AZi repository. A successful UI deployment does not by itself verify every permission or cross-device workflow.
-
-
-## تماس صوتی و تصویری LiveKit
-- تماس با جدول `gaop_calls` و Realtime انجام می‌شود.
-- تابع `gaop-call-token` فقط برای اعضای تماس و پس از پذیرش تماس توکن صادر می‌کند.
-- کلیدهای `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` باید فقط در Supabase Edge Function Secrets باشند؛ هرگز در مرورگر یا GitHub قرار نگیرند.
-- تماس واقعی هنوز به آزمایش دو حساب/دو دستگاه و تأیید دسترسی میکروفون/دوربین نیاز دارد.
+The web app is served from `/messenger/` in the AZi repository. A successful APK build does not prove that all app workflows work on real devices.
