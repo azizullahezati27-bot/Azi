@@ -92,7 +92,7 @@ $('authSubmit').onclick=async()=>{
  try{
   if(authMode==='signup'){
    const display_name=$('authName').value.trim()||email.split('@')[0];
-   const {data,error}=await db.auth.signUp({email,password,options:{data:{display_name}}});if(error)throw error;
+   const {data,error}=await db.auth.signUp({email,password,options:{data:{display_name},emailRedirectTo:'https://azizullahezati27-bot.github.io/Azi/'}});if(error)throw error;
    if(data.session){user=data.user;await ensureProfile(display_name);updateAccount();await loadFeed();toast('حساب ساخته شد و وارد AZi شدید')}
    else{$('authStatus').textContent='حساب ثبت شد. صندوق ایمیل را برای تأیید حساب بررسی کنید؛ پس از تأیید، وارد شوید.';toast('لینک تأیید به ایمیل ارسال شد')}
   }else{
