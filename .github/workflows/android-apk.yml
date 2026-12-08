@@ -1,4 +1,4 @@
-name: Build AZi Messenger Android APK
+name: Build AZi Android APK
 
 on:
   workflow_dispatch:
@@ -7,6 +7,8 @@ on:
       - "package.json"
       - "package-lock.json"
       - "capacitor.config.json"
+      - "index.html"
+      - "www/**"
       - "messenger/**"
       - ".github/workflows/android-apk.yml"
 
@@ -43,15 +45,15 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
 
-      - name: Set Messenger build version
+      - name: Set Android build version
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import re
           p = Path("android/app/build.gradle")
           s = p.read_text()
-          s, code_count = re.subn(r'(?m)^(\\s*versionCode\\s+)\\d+\\s*$', r'\\g<1>2', s, count=1)
-          s, name_count = re.subn(r'(?m)^(\\s*versionName\\s+)[\'\"][^\'\"]*[\'\"]', r'\\g<1>"1.0.1"', s, count=1)
+          s, code_count = re.subn(r'(?m)^(\s*versionCode\s*=?\s*)\d+\s*$', r'\g<1>2', s, count=1)
+          s, name_count = re.subn(r'(?m)^(\s*versionName\s*=?\s*)["\'][^"\']*["\']', r'\g<1>"1.0.1"', s, count=1)
           if code_count != 1 or name_count != 1:
               raise SystemExit("Could not safely set Android versionCode/versionName")
           p.write_text(s)
@@ -67,7 +69,7 @@ jobs:
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: AZi-Messenger-v1.0.1-debug-APK
+          name: AZi-Android-v1.0.1-debug-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
