@@ -44,3 +44,12 @@ This web version does not currently provide SMS/phone-number authentication, pri
 ## Local development
 
 Open `index.html` through a local web server (not necessarily by double-clicking the file) or publish with GitHub Pages. The page loads Supabase JS v2 from jsDelivr, so an internet connection is required.
+
+
+## Android APK
+
+This repository includes a Capacitor Android wrapper for the hosted AZi web application. The wrapper opens the HTTPS AZi site and allows navigation to the integrated AZi Messenger on the same GitHub Pages host.
+
+To build an installable debug APK, open **Actions → Build AZi Android APK → Run workflow**. When the workflow completes, download the `AZi-Android-debug-APK` artifact and extract `app-debug.apk`.
+
+The debug APK is for installation/testing. A distributable release APK or Google Play AAB requires a separately configured signing key. Keep signing credentials in GitHub Actions secrets; never commit them to this repository.
