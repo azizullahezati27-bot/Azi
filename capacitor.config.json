@@ -3,10 +3,10 @@
   "appName": "AZi Messenger",
   "webDir": "www",
   "server": {
-    "url": "https://azizullahezati27.github.io/Azi/messenger/",
+    "url": "https://azizullahezati27-bot.github.io/Azi/messenger/",
     "cleartext": false,
     "allowNavigation": [
-      "azizullahezati27.github.io"
+      "azizullahezati27-bot.github.io"
     ],
     "androidScheme": "https"
   }
