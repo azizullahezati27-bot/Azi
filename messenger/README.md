@@ -1,6 +1,6 @@
-# AZi Gaop
+# AZi Messenger
 
-AZi Gaop is a focused private-messaging web app. Its visual language is inspired by the AZi virtual project: pearl-grey daylight surfaces, smoky-navy night mode, restrained steel-blue accents, soft borders and compact controls. It is a separate communication experience, not a copy of the AZi social feed.
+AZi Messenger is a focused private-messaging web app. Its visual language is inspired by the AZi virtual project: pearl-grey daylight surfaces, smoky-navy night mode, restrained steel-blue accents, soft borders and compact controls. It is a separate communication experience, not a copy of the AZi social feed.
 
 ## Implemented in the current web build
 - Responsive RTL messaging interface.
@@ -22,7 +22,7 @@ AZi Gaop is a focused private-messaging web app. Its visual language is inspired
 - Test with two separate accounts before treating the app as production-ready.
 
 ## Deployment
-The current app is served from `/Azi-wish/gaop/` in the AZi Wish repository. A successful UI deployment does not by itself verify every permission or cross-device workflow.
+The current app is served from `/messenger/` in the AZi repository. A successful UI deployment does not by itself verify every permission or cross-device workflow.
 
 
 ## تماس صوتی و تصویری LiveKit
