@@ -19,13 +19,13 @@ button,input,textarea{font:inherit}button{cursor:pointer}.top{height:68px;backgr
 <aside class="left panel side">
 <div class="profile-mini"><div class="avatar" id="sideAvatar">A</div><div><b id="sideName">مهمان AZi</b><div class="muted" id="sideState">برای نشر وارد شوید</div></div></div>
 <div class="nav active" data-filter="all"><b>⌂</b> خانه</div><div class="nav" data-filter="photos"><b>▧</b> عکس‌ها</div><div class="nav" data-filter="saved"><b>☆</b> ذخیره‌شده‌ها</div><div class="nav" data-filter="profile"><b>♙</b> پست‌های من</div>
-<div class="section-title">حساب</div><div class="nav" id="signOut" style="display:none"><b>⇥</b> خروج از حساب</div><div class="nav" id="about"><b>ⓘ</b> درباره AZi</div>
+<div class="section-title">حساب</div><div class="nav" id="editProfile" style="display:none"><b>✎</b> ویرایش پروفایل</div><div class="nav" id="signOut" style="display:none"><b>⇥</b> خروج از حساب</div><div class="nav" id="about"><b>ⓘ</b> درباره AZi</div>
 </aside>
 <main class="main">
 <section class="panel authbox" id="authPanel">
 <div class="auth-switch"><button class="primary" id="showLogin">ورود</button><button class="subbtn" id="showSignup">ایجاد حساب</button></div>
 <div id="authFields" class="authgrid"><input class="full" id="authEmail" type="email" autocomplete="email" placeholder="ایمیل"><input class="full" id="authPassword" type="password" autocomplete="current-password" placeholder="رمز عبور (حداقل ۶ حرف)"><input class="full hidden" id="authName" type="text" placeholder="نام نمایشی"></div>
-<div style="display:flex;gap:8px;margin-top:10px"><button class="primary" id="authSubmit">ورود به AZi</button><button class="subbtn hidden" id="authCancel">لغو</button></div><div id="authStatus" class="status">برای استفاده از نشر آنلاین، با ایمیل حساب بسازید یا وارد شوید. اگر تأیید ایمیل فعال باشد، لینک تأیید برایتان ارسال می‌شود.</div>
+<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="primary" id="authSubmit">ورود به AZi</button><button class="subbtn" id="forgotPassword">فراموشی رمز</button></div><div id="authStatus" class="status">برای استفاده از نشر آنلاین، با ایمیل حساب بسازید یا وارد شوید. اگر تأیید ایمیل فعال باشد، لینک تأیید برایتان ارسال می‌شود.</div>
 </section>
 <section class="composer" id="composer">
 <div class="composer-head"><div class="avatar" id="composerAvatar">A</div><b>چه چیزی در ذهن دارید؟</b></div>
@@ -36,7 +36,7 @@ button,input,textarea{font:inherit}button{cursor:pointer}.top{height:68px;backgr
 </main>
 <aside class="right">
 <section class="panel right-card"><b>به AZi خوش آمدید</b><p class="muted" style="line-height:1.9">فضایی برای شریک‌سازی اندیشه‌ها، عکس‌ها و ارتباط با دیگران. پست‌های نشرشده به شکل آنلاین ذخیره می‌شوند.</p></section>
-<section class="panel right-card"><b>امکانات فعال</b><p class="muted" style="line-height:2.1">• حساب ایمیلی و ورود امن<br>• نشر متن و تصویر<br>• پسندیدن و نظرها<br>• جست‌وجو و ذخیرهٔ پست<br>• حالت شب و روز</p></section>
+<section class="panel right-card"><b>امکانات فعال</b><p class="muted" style="line-height:2.1">• حساب ایمیلی و ورود امن<br>• بازنشانی رمز و ویرایش پروفایل<br>• نشر متن و تصویر<br>• پسندیدن و نظرها<br>• جست‌وجو و ذخیرهٔ پست<br>• حالت شب و روز</p></section>
 <div class="foot">AZi · نسخهٔ وب<br>حریم خصوصی و امنیت با سیاست‌های دسترسی دیتابیس مدیریت می‌شود.</div>
 </aside>
 </div><div class="toast" id="toast" role="status"></div>
@@ -60,12 +60,14 @@ function updateAccount(){
  $('accountLabel').textContent=logged?nameOf():'مهمان';
  $('sideName').textContent=logged?nameOf():'مهمان AZi';$('sideState').textContent=logged?'حساب فعال':'برای نشر وارد شوید';
  $('sideAvatar').textContent=(nameOf()[0]||'A').toUpperCase();$('composerAvatar').textContent=(nameOf()[0]||'A').toUpperCase();
- $('signOut').style.display=logged?'flex':'none';
+ $('signOut').style.display=logged?'flex':'none';$('editProfile').style.display=logged?'flex':'none';
  $('postText').disabled=!logged;$('photo').disabled=!logged;$('publish').disabled=!logged;
  $('postText').placeholder=logged?'یک فکر، خبر یا لحظهٔ خوب را با دیگران شریک سازید…':'برای نشر پست ابتدا وارد حساب شوید…';
 }
 function switchAuth(mode){authMode=mode;$('showLogin').className=mode==='login'?'primary':'subbtn';$('showSignup').className=mode==='signup'?'primary':'subbtn';$('authName').classList.toggle('hidden',mode!=='signup');$('authSubmit').textContent=mode==='login'?'ورود به AZi':'ایجاد حساب';$('authStatus').textContent=mode==='login'?'ایمیل و رمز عبور حساب خود را وارد کنید.':'ایمیل معتبر و رمز عبور حداقل ۶ حرفی وارد کنید. اگر تأیید ایمیل فعال باشد، پیام تأیید ارسال می‌شود.'}
 $('showLogin').onclick=()=>switchAuth('login');$('showSignup').onclick=()=>switchAuth('signup');
+$('forgotPassword').onclick=async()=>{const email=$('authEmail').value.trim();if(!email){toast('ابتدا ایمیل حساب را وارد کنید');$('authEmail').focus();return}try{const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)throw error;$('authStatus').textContent='اگر این ایمیل در سیستم ثبت باشد، پیوند بازنشانی رمز برایتان ارسال می‌شود. صندوق ورودی و هرزنامه را بررسی کنید.';toast('درخواست بازنشانی رمز ارسال شد')}catch(e){toast(e.message||'ارسال پیوند ناموفق بود')}};
+$('editProfile').onclick=async()=>{if(!user)return;const next=prompt('نام نمایشی تازه را وارد کنید:',profile?.display_name||nameOf());if(next===null)return;const display_name=next.trim();if(!display_name){toast('نام نمایشی نمی‌تواند خالی باشد');return}try{const {data,error}=await db.from('azi_app_profiles').upsert({id:user.id,display_name},{onConflict:'id'}).select().single();if(error)throw error;profile=data;updateAccount();await loadFeed();toast('پروفایل به‌روزرسانی شد')}catch(e){toast(e.message||'ویرایش پروفایل انجام نشد')}};
 $('authSubmit').onclick=async()=>{
  if(!db||busy)return;const email=$('authEmail').value.trim(),password=$('authPassword').value;
  if(!email||!password){toast('ایمیل و رمز عبور را وارد کنید');return}if(password.length<6){toast('رمز عبور باید حداقل ۶ حرف باشد');return}
@@ -110,14 +112,16 @@ async function loadFeed(){
   posts=data||[];
   const ids=[...new Set(posts.map(p=>p.author_id))];
   let profiles={};if(ids.length){const {data:ps,error:pe}=await db.from('azi_app_profiles').select('id,display_name,avatar_url').in('id',ids);if(pe)throw pe;(ps||[]).forEach(p=>profiles[p.id]=p)}
-  const postIds=posts.map(p=>p.id);let likes={},comments={};
+  const postIds=posts.map(p=>p.id);let likes={},comments={},commentAuthors={};
   if(postIds.length){
    const [lr,cr]=await Promise.all([db.from('azi_app_post_likes').select('post_id,user_id').in('post_id',postIds),db.from('azi_app_comments').select('id,post_id,author_id,body,created_at').in('post_id',postIds).order('created_at',{ascending:true})]);
    if(lr.error)throw lr.error;if(cr.error)throw cr.error;
    (lr.data||[]).forEach(x=>{(likes[x.post_id]??=[]).push(x.user_id)});
    (cr.data||[]).forEach(x=>{(comments[x.post_id]??=[]).push(x)});
+   const commentIds=[...new Set((cr.data||[]).map(x=>x.author_id))];if(commentIds.length){const {data:cp,error:ce}=await db.from('azi_app_profiles').select('id,display_name').in('id',commentIds);if(ce)throw ce;(cp||[]).forEach(x=>commentAuthors[x.id]=x.display_name)}
   }
   posts=posts.map(p=>({...p,author:profiles[p.author_id]?.display_name||'کاربر AZi',likes:likes[p.id]||[],comments:comments[p.id]||[]}));
+  posts.forEach(p=>p.comments.forEach(c=>{c.author=commentAuthors[c.author_id]||'کاربر AZi'}));
   render();
  }catch(e){$('feed').innerHTML='<div class="panel empty">بارگذاری پست‌ها با خطا روبه‌رو شد.<br><span class="muted">'+esc(e.message)+'</span></div>'}
 }
