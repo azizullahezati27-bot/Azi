@@ -17,7 +17,7 @@ button,input,textarea{font:inherit}button{cursor:pointer}.top{height:68px;backgr
 <header class="top"><div class="brand">AZ<i>i</i></div><input id="search" class="search" placeholder="جست‌وجو در AZi..." aria-label="جست‌وجو"><div class="top-actions"><span id="accountLabel" class="account-pill">مهمان</span><button class="iconbtn" id="theme" title="حالت شب و روز" aria-label="حالت شب و روز">◐</button></div></header>
 <div class="layout">
 <aside class="left panel side">
-<div class="profile-mini"><div class="avatar" id="sideAvatar">A</div><div><b id="sideName">مهمان AZi</b><div class="muted" id="sideState">برای نشر وارد شوید</div></div></div>
+<div class="profile-mini"><label class="avatar" id="sideAvatar" for="avatarFile" title="تغییر عکس پروفایل" style="cursor:pointer">A</label><input id="avatarFile" type="file" accept="image/jpeg,image/png,image/webp" hidden disabled><div><b id="sideName">مهمان AZi</b><div class="muted" id="sideState">برای نشر وارد شوید</div></div></div>
 <div class="nav active" data-filter="all"><b>⌂</b> خانه</div><div class="nav" data-filter="photos"><b>▧</b> عکس‌ها</div><div class="nav" data-filter="saved"><b>☆</b> ذخیره‌شده‌ها</div><div class="nav" data-filter="profile"><b>♙</b> پست‌های من</div>
 <div class="section-title">حساب</div><div class="nav" id="editProfile" style="display:none"><b>✎</b> ویرایش پروفایل</div><div class="nav" id="signOut" style="display:none"><b>⇥</b> خروج از حساب</div><div class="nav" id="about"><b>ⓘ</b> درباره AZi</div>
 </aside>
@@ -28,7 +28,7 @@ button,input,textarea{font:inherit}button{cursor:pointer}.top{height:68px;backgr
 <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="primary" id="authSubmit">ورود به AZi</button><button class="subbtn" id="forgotPassword">فراموشی رمز</button></div><div id="authStatus" class="status">برای استفاده از نشر آنلاین، با ایمیل حساب بسازید یا وارد شوید. اگر تأیید ایمیل فعال باشد، لینک تأیید برایتان ارسال می‌شود.</div>
 </section>
 <section class="composer" id="composer">
-<div class="composer-head"><div class="avatar" id="composerAvatar">A</div><b>چه چیزی در ذهن دارید؟</b></div>
+<div class="composer-head"><div class="avatar" id="composerAvatar">A</div><b>چه چیزی در ذهن دارید؟</b><span class="muted" id="avatarHint"></span></div>
 <textarea id="postText" placeholder="برای نشر پست ابتدا وارد حساب شوید..." disabled></textarea><div id="preview"></div>
 <div class="compose-actions"><div><label class="subbtn" for="photo">▧ افزودن عکس</label><input id="photo" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden disabled><button class="subbtn" id="clear">پاک‌کردن</button></div><button class="primary" id="publish" disabled>نشر پست</button></div>
 </section>
@@ -59,7 +59,7 @@ function updateAccount(){
  const logged=!!user; $('authPanel').classList.toggle('hidden',logged);
  $('accountLabel').textContent=logged?nameOf():'مهمان';
  $('sideName').textContent=logged?nameOf():'مهمان AZi';$('sideState').textContent=logged?'حساب فعال':'برای نشر وارد شوید';
- $('sideAvatar').textContent=(nameOf()[0]||'A').toUpperCase();$('composerAvatar').textContent=(nameOf()[0]||'A').toUpperCase();
+ const initial=esc((nameOf()[0]||'A').toUpperCase());const avatar=profile?.avatar_url?'<img src="'+esc(profile.avatar_url)+'" alt="عکس پروفایل" style="width:100%;height:100%;object-fit:cover;border-radius:50%">':initial;$('sideAvatar').innerHTML=avatar;$('composerAvatar').innerHTML=avatar;$('avatarFile').disabled=!logged;$('avatarHint').textContent=logged?'برای تغییر عکس، روی تصویر حساب بزنید':'';
  $('signOut').style.display=logged?'flex':'none';$('editProfile').style.display=logged?'flex':'none';
  $('postText').disabled=!logged;$('photo').disabled=!logged;$('publish').disabled=!logged;
  $('postText').placeholder=logged?'یک فکر، خبر یا لحظهٔ خوب را با دیگران شریک سازید…':'برای نشر پست ابتدا وارد حساب شوید…';
@@ -89,6 +89,7 @@ async function ensureProfile(displayName){
  const {data,error}=await db.from('azi_app_profiles').upsert({id:user.id,display_name:displayName||user.user_metadata?.display_name||user.email?.split('@')[0]||'کاربر AZi'},{onConflict:'id'}).select().single();
  if(error)throw error;profile=data;
 }
+$('avatarFile').onchange=async e=>{const file=e.target.files?.[0];if(!file||!user)return;if(!['image/jpeg','image/png','image/webp'].includes(file.type)){toast('فقط عکس JPG، PNG یا WebP پذیرفته می‌شود');e.target.value='';return}if(file.size>3*1024*1024){toast('حجم عکس پروفایل حداکثر ۳ مگابایت باشد');e.target.value='';return}const oldUrl=profile?.avatar_url;const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';const path=user.id+'/avatar-'+Date.now()+'.'+ext;try{const {error:upErr}=await db.storage.from(BUCKET).upload(path,file,{contentType:file.type,upsert:false});if(upErr)throw upErr;const avatar_url=db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;const {data,error}=await db.from('azi_app_profiles').update({avatar_url}).eq('id',user.id).select().single();if(error)throw error;profile=data;updateAccount();await loadFeed();toast('عکس پروفایل به‌روزرسانی شد')}catch(err){toast(err.message||'بارگذاری عکس ناموفق بود')}finally{e.target.value=''}};
 $('signOut').onclick=async()=>{const {error}=await db.auth.signOut();if(error){toast(error.message);return}user=null;profile=null;posts=[];updateAccount();render();toast('از حساب خارج شدید')};
 $('photo').onchange=e=>{const file=e.target.files?.[0];if(!file)return;if(file.size>5*1024*1024){toast('حجم عکس حداکثر ۵ مگابایت باشد');e.target.value='';return}photoFile=file;$('preview').innerHTML='<img class="preview" alt="پیش‌نمایش عکس" src="'+URL.createObjectURL(file)+'">'};
 $('clear').onclick=()=>{$('postText').value='';$('photo').value='';photoFile=null;$('preview').innerHTML=''};
@@ -120,7 +121,7 @@ async function loadFeed(){
    (cr.data||[]).forEach(x=>{(comments[x.post_id]??=[]).push(x)});
    const commentIds=[...new Set((cr.data||[]).map(x=>x.author_id))];if(commentIds.length){const {data:cp,error:ce}=await db.from('azi_app_profiles').select('id,display_name').in('id',commentIds);if(ce)throw ce;(cp||[]).forEach(x=>commentAuthors[x.id]=x.display_name)}
   }
-  posts=posts.map(p=>({...p,author:profiles[p.author_id]?.display_name||'کاربر AZi',likes:likes[p.id]||[],comments:comments[p.id]||[]}));
+  posts=posts.map(p=>({...p,author:profiles[p.author_id]?.display_name||'کاربر AZi',avatar_url:profiles[p.author_id]?.avatar_url||null,likes:likes[p.id]||[],comments:comments[p.id]||[]}));
   posts.forEach(p=>p.comments.forEach(c=>{c.author=commentAuthors[c.author_id]||'کاربر AZi'}));
   render();
  }catch(e){$('feed').innerHTML='<div class="panel empty">بارگذاری پست‌ها با خطا روبه‌رو شد.<br><span class="muted">'+esc(e.message)+'</span></div>'}
@@ -130,7 +131,7 @@ function render(){
  const list=posts.filter(p=>(filter==='all'||(filter==='photos'&&p.image_url)||(filter==='saved'&&saved.has(p.id))||(filter==='profile'&&user&&p.author_id===user.id))&&(!q||(p.body+' '+p.author).toLocaleLowerCase().includes(q)));
  $('feed').innerHTML=list.length?list.map(p=>{
   const liked=!!user&&p.likes.includes(user.id),own=!!user&&p.author_id===user.id;
-  return '<article class="post"><div class="posthead"><div class="avatar small">'+esc((p.author[0]||'A').toUpperCase())+'</div><div class="meta"><b>'+esc(p.author)+'</b><div class="muted">'+new Date(p.created_at).toLocaleString('fa-IR')+'</div></div><button class="post-menu" title="گزینه‌ها" onclick="deletePost(\''+p.id+'\')" '+(!own?'disabled style="opacity:.25"':'')+'>⋯</button><button class="action" onclick="savePost(\''+p.id+'\')" title="ذخیره">'+(saved.has(p.id)?'★':'☆')+'</button></div>'+(p.body?'<div class="posttext">'+esc(p.body)+'</div>':'')+(p.image_url?'<img src="'+esc(p.image_url)+'" alt="تصویر پست" loading="lazy">':'')+'<div class="post-actions"><button class="action '+(liked?'liked':'')+'" onclick="toggleLike(\''+p.id+'\')">♡ پسندیدن · '+p.likes.length+'</button><button class="action" onclick="toggleComments(\''+p.id+'\')">▤ نظرها · '+p.comments.length+'</button><button class="action" onclick="sharePost(\''+p.id+'\')">↗ اشتراک</button></div><div class="commentbox" id="c'+p.id+'"><div>'+p.comments.map(c=>'<div class="comment"><b>'+esc(c.author_id===user?.id?'شما':(c.author||'کاربر'))+':</b> '+esc(c.body)+'</div>').join('')+'</div><div style="display:flex;gap:7px;margin-top:9px"><input id="input'+p.id+'" placeholder="نظر خود را بنویسید…" '+(!user?'disabled':'')+'><button class="primary" onclick="addComment(\''+p.id+'\')" '+(!user?'disabled':'')+'>ارسال</button></div></div></article>'
+  return '<article class="post"><div class="posthead"><div class="avatar small">'+(p.avatar_url?'<img src="'+esc(p.avatar_url)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%">':esc((p.author[0]||'A').toUpperCase()))+'</div><div class="meta"><b>'+esc(p.author)+'</b><div class="muted">'+new Date(p.created_at).toLocaleString('fa-IR')+'</div></div><button class="post-menu" title="گزینه‌ها" onclick="deletePost(\''+p.id+'\')" '+(!own?'disabled style="opacity:.25"':'')+'>⋯</button><button class="action" onclick="savePost(\''+p.id+'\')" title="ذخیره">'+(saved.has(p.id)?'★':'☆')+'</button></div>'+(p.body?'<div class="posttext">'+esc(p.body)+'</div>':'')+(p.image_url?'<img src="'+esc(p.image_url)+'" alt="تصویر پست" loading="lazy">':'')+'<div class="post-actions"><button class="action '+(liked?'liked':'')+'" onclick="toggleLike(\''+p.id+'\')">♡ پسندیدن · '+p.likes.length+'</button><button class="action" onclick="toggleComments(\''+p.id+'\')">▤ نظرها · '+p.comments.length+'</button><button class="action" onclick="sharePost(\''+p.id+'\')">↗ اشتراک</button></div><div class="commentbox" id="c'+p.id+'"><div>'+p.comments.map(c=>'<div class="comment"><b>'+esc(c.author_id===user?.id?'شما':(c.author||'کاربر'))+':</b> '+esc(c.body)+'</div>').join('')+'</div><div style="display:flex;gap:7px;margin-top:9px"><input id="input'+p.id+'" placeholder="نظر خود را بنویسید…" '+(!user?'disabled':'')+'><button class="primary" onclick="addComment(\''+p.id+'\')" '+(!user?'disabled':'')+'>ارسال</button></div></div></article>'
  }).join(''):'<div class="panel empty">'+(filter==='profile'&&!user?'برای دیدن پست‌های خود وارد شوید.':'هنوز پستی برای نمایش وجود ندارد.')+'</div>';
 }
 window.toggleLike=async id=>{
