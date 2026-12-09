@@ -2,15 +2,6 @@ name: Build AZi Main Android APK
 
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - "package.json"
-      - "package-lock.json"
-      - "capacitor.config.json"
-      - "index.html"
-      - "www/**"
-      - "messenger/**"
-      - ".github/workflows/android-apk.yml"
   push:
     paths:
       - "package.json"
@@ -68,33 +59,6 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
-      - name: Enable Android microphone and camera for LiveKit WebRTC
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import xml.etree.ElementTree as ET
-          manifest = Path('android/app/src/main/AndroidManifest.xml')
-          source = manifest.read_text()
-          marker = source.find('<application')
-          if marker < 0:
-              raise SystemExit('Android manifest has no application element')
-          entries = [
-              '    <uses-permission android:name="android.permission.CAMERA" />',
-              '    <uses-permission android:name="android.permission.RECORD_AUDIO" />',
-              '    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />',
-              '    <uses-feature android:name="android.hardware.camera" android:required="false" />',
-              '    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />',
-          ]
-          for entry in entries:
-              name = entry.split('android:name="', 1)[1].split('"', 1)[0]
-              if 'android:name="' + name + '"' not in source:
-                  marker = source.find('<application')
-                  source = source[:marker] + entry + '\n' + source[marker:]
-          ET.fromstring(source)
-          manifest.write_text(source)
-          print('Android WebRTC camera and microphone permissions are declared.')
-          PY
-
       - name: Sync Capacitor
         run: npx cap sync android
 
@@ -105,13 +69,13 @@ jobs:
           import re
           p = Path("android/app/build.gradle")
           s = p.read_text()
-          s, code_count = re.subn(r'(?m)^(\s*versionCode\s*=?\s*)\d+\s*$', r'\g<1>8', s, count=1)
-          s, name_count = re.subn(r'(?m)^(\s*versionName\s*=?\s*)["\'][^"\']*["\']', r'\g<1>"1.0.8"', s, count=1)
+          s, code_count = re.subn(r'(?m)^(\s*versionCode\s*=?\s*)\d+\s*$', r'\g<1>4', s, count=1)
+          s, name_count = re.subn(r'(?m)^(\s*versionName\s*=?\s*)["\'][^"\']*["\']', r'\g<1>"1.0.3"', s, count=1)
           if code_count != 1 or name_count != 1:
               print(s)
               raise SystemExit("Could not safely set Android versionCode/versionName")
           p.write_text(s)
-          print("Configured versionCode=8, versionName=1.0.8")
+          print("Configured versionCode=4, versionName=1.0.3")
           PY
 
       - name: Build debug APK
@@ -123,7 +87,7 @@ jobs:
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: AZi-Android-debug-1-v1.0.8
+          name: AZi-Main-App-v1.0.3-debug-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
