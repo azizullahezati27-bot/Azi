@@ -231,27 +231,51 @@ async function handleCallRealtime(payload){
 }
 async function acceptGaopCall(){
  if(!state.call)return;
- const {error}=await client.from('gaop_calls').update({status:'accepted',accepted_at:new Date().toISOString()}).eq('id',state.call.id);
- if(error){toast('پذیرفتن تماس ناموفق بود: '+error.message);return;}
- state.call.status='accepted';$('callAccept').hidden=true;$('callStatus').textContent='در حال اتصال…';await joinGaopCall();
+ if(state.call.status!=='accepted'){
+  const {data,error}=await client.from('gaop_calls').update({status:'accepted',accepted_at:new Date().toISOString()}).eq('id',state.call.id).eq('status','ringing').select('*').maybeSingle();
+  if(error){toast('پذیرفتن تماس ناموفق بود: '+error.message);return;}
+  if(!data){toast('تماس دیگر در حالت زنگ‌خوردن نیست؛ وضعیت را تازه کنید.');return;}
+  state.call={...state.call,...data};
+ }
+ $('callAccept').hidden=true;$('callStatus').textContent='در حال ورود به اتاق تماس…';
+ await joinGaopCall();
 }
 async function joinGaopCall(){
  if(state.callJoining||!state.call||state.callRoom)return;
- state.callJoining=true;
+ if(state.call.status!=='accepted'){toast('ابتدا تماس باید پذیرفته شود.');return;}
+ state.callJoining=true;$('callAccept').hidden=true;$('callStatus').textContent='در حال اتصال به اتاق امن…';
+ let room=null;
  try{
-  if(!window.LivekitClient?.Room)throw new Error('کتابخانه LiveKit بارگذاری نشده است؛ صفحه را تازه کنید.');
+  const LiveKit=window.LivekitClient;
+  if(!LiveKit?.Room||!LiveKit?.RoomEvent)throw new Error('کتابخانه LiveKit بارگذاری نشده است. صفحه را تازه کنید و دوباره تلاش کنید.');
   const {data,error}=await client.functions.invoke('gaop-call-token',{body:{callId:state.call.id}});
-  if(error)throw error;
-  if(!data?.serverUrl||!data?.token)throw new Error(data?.error||'توکن تماس دریافت نشد.');
-  const room=new LivekitClient.Room({adaptiveStream:true,dynacast:true});
+  if(error)throw new Error('دریافت مجوز اتاق تماس: '+(error.message||'ناموفق'));
+  if(!data?.serverUrl||!data?.token||!data?.roomName)throw new Error(data?.error||'اطلاعات اتاق تماس کامل نیست.');
+  room=new LiveKit.Room({adaptiveStream:true,dynacast:true});
   state.callRoom=room;
-  room.on(LivekitClient.RoomEvent.TrackSubscribed,(track)=>{
-   const el=track.attach();el.dataset.callTrack='remote';
-   if(track.kind===LivekitClient.Track.Kind.Video){el.className='call-video';$('callRemoteStage').appendChild(el);}
-   else{$('callRemoteStage').appendChild(el);}
+  room.on(LiveKit.RoomEvent.ConnectionStateChanged,(connectionState)=>{
+   if(state.callRoom!==room)return;
+   if(connectionState==='connecting')$('callStatus').textContent='در حال اتصال به اتاق…';
+   if(connectionState==='reconnecting')$('callStatus').textContent='ارتباط ناپایدار است؛ اتصال دوباره…';
+   if(connectionState==='connected')$('callStatus').textContent='به اتاق تماس وصل شدید؛ در انتظار مخاطب…';
   });
-  room.on(LivekitClient.RoomEvent.TrackUnsubscribed,(track)=>track.detach().forEach(el=>el.remove()));
-  await room.connect(data.serverUrl,data.token);
+  room.on(LiveKit.RoomEvent.ParticipantConnected,()=>{$('callStatus').textContent='تماس برقرار است';});
+  room.on(LiveKit.RoomEvent.TrackSubscribed,(track,publication,participant)=>{
+   const el=track.attach();el.dataset.callTrack='remote';
+   el.className=track.kind===LiveKit.Track.Kind.Video?'call-video':'call-audio';
+   if(track.kind===LiveKit.Track.Kind.Audio){el.autoplay=true;el.playsInline=true;}
+   $('callRemoteStage').appendChild(el);
+   $('callStatus').textContent='تماس برقرار است';
+  });
+  room.on(LiveKit.RoomEvent.TrackUnsubscribed,(track)=>track.detach().forEach(el=>el.remove()));
+  room.on(LiveKit.RoomEvent.Disconnected,(reason)=>{
+   if(state.callRoom!==room||!state.call)return;
+   $('callStatus').textContent='ارتباط اتاق قطع شد؛ برای اتصال دوباره تلاش کنید.';
+   $('callAccept').textContent='تلاش دوباره';
+   $('callAccept').hidden=false;
+   if(reason)console.warn('AZi LiveKit disconnected:',reason);
+  });
+  await room.connect(data.serverUrl,data.token,{autoSubscribe:true});
   if(state.call.call_type==='video'){
    await room.localParticipant.setCameraEnabled(true);
    state.callCamera=true;$('callCamera').textContent='دوربین خاموش';
@@ -260,9 +284,16 @@ async function joinGaopCall(){
   }
   await room.localParticipant.setMicrophoneEnabled(true);
   state.callMuted=false;$('callMute').textContent='بی‌صدا';
-  $('callStatus').textContent='تماس برقرار است';
- }catch(error){toast('اتصال تماس ناموفق بود: '+(error.message||'خطای نامشخص'));await endGaopCall();}
- finally{state.callJoining=false;}
+  $('callStatus').textContent=room.remoteParticipants.size?'تماس برقرار است':'به اتاق وصل شدید؛ در انتظار مخاطب…';
+ }catch(error){
+  console.error('AZi LiveKit room connection failed:',error);
+  if(room){if(state.callRoom===room)state.callRoom=null;try{await room.disconnect();}catch{}}
+  const reason=error?.message||String(error)||'خطای نامشخص';
+  $('callStatus').textContent='اتصال برقرار نشد: '+reason;
+  $('callAccept').textContent='تلاش دوباره';
+  $('callAccept').hidden=false;
+  toast('اتصال اتاق تماس ناموفق بود: '+reason);
+ }finally{state.callJoining=false;}
 }
 async function toggleCallMute(){
  if(!state.callRoom)return;
@@ -275,7 +306,8 @@ async function toggleCallCamera(){
  $('callCamera').textContent=state.callCamera?'دوربین خاموش':'روشن‌کردن دوربین';
 }
 async function cleanupGaopCall(clearRecord=true){
- if(state.callRoom){try{await state.callRoom.disconnect();}catch{}state.callRoom=null;}
+ const room=state.callRoom;state.callRoom=null;
+ if(room){try{await room.disconnect();}catch{}}
  state.callJoining=false;state.callMuted=false;state.callCamera=false;closeCallOverlay();
  if(clearRecord)state.call=null;
 }
