@@ -75,6 +75,20 @@ body.dark{--bg:#080d14;--panel:#101925;--text:#f4f5f7;--muted:#9aa8b8;--line:#26
  .composer,.post{border-radius:17px}
 }
 
+
+/* AZi unified slate-blue design: no gold accents and no unsolicited motion. */
+:root{--accent:#9fb4c8;--accent2:#34485d}
+body{background:radial-gradient(ellipse at 12% -8%,#27384a88 0,transparent 42%),var(--bg)}
+.brand i,.nav b{color:var(--accent)}
+.search:focus,input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px #9fb4c81c}
+.iconbtn:hover,.subbtn:hover,.follow-btn:hover{transform:none;border-color:#9fb4c870}
+.nav:hover,.nav.active{background:linear-gradient(100deg,#9fb4c820,#9fb4c808);color:var(--text)}
+.avatar{background:linear-gradient(135deg,#cbd5df,#7189a1);color:#17202b}
+.primary{background:linear-gradient(120deg,#9fb4c8,#7189a1);color:#101925;font-weight:750;box-shadow:0 8px 22px #7189a124}
+.primary:hover{transform:none;filter:none}
+.action:hover,.action.liked{background:#9fb4c818;color:var(--accent)}
+.toast{background:#34485d;color:#f2f4f7;font-weight:650;box-shadow:0 12px 34px #0006}
+html{scroll-behavior:auto!important}*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}
 </style>
 </head>
 <body>
@@ -335,7 +349,10 @@ window.toggleLike=async id=>{
 };
 window.addComment=async id=>{
  if(!user){toast('Sign in to comment');return}const input=$('input'+id),body=input?.value.trim();if(!body)return;
- const {error}=await db.from('azi_app_comments').insert({post_id:id,author_id:user.id,body});if(error){toast(error.message);return}await loadFeed();const box=$('c'+id);if(box)box.style.display='block';
+ const article=input?.closest('.post'),anchorTop=article?.getBoundingClientRect().top??null,previousY=window.scrollY;
+ const {error}=await db.from('azi_app_comments').insert({post_id:id,author_id:user.id,body});if(error){toast(error.message);return}
+ await loadFeed();const box=$('c'+id);if(box)box.style.display='block';
+ requestAnimationFrame(()=>{const nextArticle=$('c'+id)?.closest('.post');if(nextArticle&&anchorTop!==null)window.scrollTo(0,Math.max(0,window.scrollY+nextArticle.getBoundingClientRect().top-anchorTop));else window.scrollTo(0,previousY)});
 };
 window.toggleComments=id=>{const el=$('c'+id);if(el)el.style.display=el.style.display==='block'?'none':'block'};
 window.savePost=id=>{saved.has(id)?saved.delete(id):saved.add(id);localStorage.setItem('azi_saved',JSON.stringify([...saved]));render();toast(saved.has(id)?'Post saved':'Removed from saved posts')};
