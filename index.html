@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b1018"><meta name="description" content="AZi — A social video and creator platform">
+<link rel="manifest" href="manifest.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="AZi">
 <title>AZi | Social Video Platform</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <style>
@@ -153,7 +154,7 @@ html{scroll-behavior:auto!important}*,*::before,*::after{scroll-behavior:auto!im
  </div>
 </section>
 <section class="panel right-card hidden" id="friendsPanel"><div style="display:flex;align-items:center;justify-content:space-between"><b>Friends</b><span class="muted" id="friendsCount"></span></div><div id="friendsList" style="margin-top:12px"></div></section>
-<section class="panel right-card hidden" id="notificationsPanel"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>Notifications</b><button class="subbtn" id="markNotificationsRead" type="button">Mark all as read</button></div><div id="notificationsList" style="display:grid;gap:9px;margin-top:12px"><div class="empty">Sign in to view notifications.</div></div></section>
+<section class="panel right-card hidden" id="notificationsPanel"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>Notifications</b><button class="subbtn" id="markNotificationsRead" type="button">Mark all as read</button></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px"><button class="subbtn" id="enablePushNotifications" type="button">Enable phone notifications</button><span class="muted" id="pushStatus" aria-live="polite">Receive AZi alerts when the app is closed.</span></div><div id="notificationsList" style="display:grid;gap:9px;margin-top:12px"><div class="empty">Sign in to view notifications.</div></div></section>
 <section class="panel right-card hidden" id="sharePanel"><b>Share AZi</b><p class="muted" style="line-height:1.8">Invite people to discover the AZi social platform.</p><button class="primary" id="shareAziButton" type="button">Share AZi link</button><button class="subbtn" id="copyAziButton" type="button">Copy link</button></section><div id="feed"><div class="panel empty">Loading AZi...</div></div>
 </main>
 
@@ -164,6 +165,7 @@ html{scroll-behavior:auto!important}*,*::before,*::after{scroll-behavior:auto!im
 'use strict';
 const SUPABASE_URL='https://vwapnekvffclveogeqkm.supabase.co';
 const SUPABASE_KEY='sb_publishable_lrsWM95rZcWpuq1hN7a_wQ_pcQIObTV';
+const VAPID_PUBLIC_KEY='BKZVwgO1Wt7t0A76c-dDTl_2W3NCkA2adiT8zAS21efcTArsMLOrqI4i9joXNHW8Fsp_-WKHjKXNgJ-251F8bSQ';
 const BUCKET='azi-app-media';
 const PRIVATE_BUCKET='azi-app-private';
 const PRIVATE_MAX=20*1024*1024;
@@ -278,6 +280,66 @@ function setupNotificationRealtime(){
  if(notificationChannel){db.removeChannel(notificationChannel);notificationChannel=null}
  if(!user)return;
  notificationChannel=db.channel('azi-notifications-'+user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'azi_notifications',filter:'user_id=eq.'+user.id},()=>{loadNotifications()}).subscribe();
+}
+function base64UrlToBytes(value){
+ const padding='='.repeat((4-value.length%4)%4);
+ const base64=(value+padding).replace(/-/g,'+').replace(/_/g,'/');
+ const raw=atob(base64);const bytes=new Uint8Array(raw.length);
+ for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+ return bytes;
+}
+let pushRegistration=null;
+async function registerPushWorker(){
+ if(!('serviceWorker' in navigator)||!('PushManager' in window))return null;
+ const appBase=new URL('.',location.href);
+ pushRegistration=await navigator.serviceWorker.register(new URL('sw.js',appBase),{scope:appBase.pathname});
+ await navigator.serviceWorker.ready;
+ return pushRegistration;
+}
+async function refreshPushStatus(){
+ const button=$('enablePushNotifications'),status=$('pushStatus');
+ if(!button||!status)return;
+ if(!user){button.disabled=true;status.textContent='Sign in to enable phone notifications.';return}
+ button.disabled=false;
+ if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){
+  button.disabled=true;status.textContent='This browser does not support web push notifications.';return;
+ }
+ try{
+  const registration=pushRegistration||await registerPushWorker();
+  const subscription=await registration.pushManager.getSubscription();
+  if(subscription&&Notification.permission==='granted'){
+   status.textContent='Notifications are enabled on this device.';
+   button.textContent='Refresh device registration';
+  }else{
+   status.textContent=Notification.permission==='denied'?'Notifications are blocked in browser settings.':'Enable alerts on this device.';
+   button.textContent='Enable phone notifications';
+  }
+ }catch(error){status.textContent='Could not prepare notifications: '+(error.message||error)}
+}
+async function enablePushNotifications(){
+ if(!user){toast('Sign in first');return}
+ const button=$('enablePushNotifications'),status=$('pushStatus');
+ button.disabled=true;status.textContent='Preparing secure device registration…';
+ try{
+  const registration=pushRegistration||await registerPushWorker();
+  let permission=Notification.permission;
+  if(permission==='default')permission=await Notification.requestPermission();
+  if(permission!=='granted')throw new Error(permission==='denied'?'Permission denied. Allow notifications for AZi in browser settings.':'Notification permission was not granted.');
+  let subscription=await registration.pushManager.getSubscription();
+  if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:base64UrlToBytes(VAPID_PUBLIC_KEY)});
+  const json=subscription.toJSON(),keys=json.keys||{};
+  if(!keys.p256dh||!keys.auth)throw new Error('The browser did not return encryption keys for push notifications.');
+  const {error}=await db.from('azi_push_subscriptions').upsert({
+   user_id:user.id,endpoint:subscription.endpoint,p256dh:keys.p256dh,auth:keys.auth,user_agent:navigator.userAgent.slice(0,500),updated_at:new Date().toISOString()
+  },{onConflict:'endpoint'});
+  if(error)throw error;
+  status.textContent='This device is registered for AZi notifications.';
+  button.textContent='Refresh device registration';
+  toast('Phone notifications enabled on this device');
+ }catch(error){
+  status.textContent=error.message||'Could not enable notifications.';
+  toast(error.message||'Could not enable notifications');
+ }finally{button.disabled=false}
 }
 async function renderFriends(){
  if(!user){$('friendsList').innerHTML='<div class="empty">برای دیدن دوستان وارد حساب شوید.</div>';return}
@@ -431,7 +493,7 @@ $('cancelReport').onclick=closeReport;
 $('reportDialog').addEventListener('click',e=>{if(e.target===$('reportDialog'))closeReport()});
 $('submitReport').onclick=async()=>{if(!user||!reportTargetId){toast('Sign in to report content');return}const btn=$('submitReport');btn.disabled=true;btn.textContent='Submitting…';try{const {data,error}=await db.rpc('azi_submit_content_report',{p_target_type:'post',p_target_id:reportTargetId,p_reason:$('reportReason').value,p_details:$('reportDetails').value.trim()||null});if(error)throw error;closeReport();toast('Report submitted privately. Thank you.')}catch(e){toast(e.message||'Could not submit report')}finally{btn.disabled=false;btn.textContent='Submit report'}};
 $('messengerQuickLink').onclick=(event)=>{event.preventDefault();filter='messages';document.querySelectorAll('.nav[data-filter]').forEach(x=>x.classList.toggle('active',x.dataset.filter==='messages'));activeChatId=null;$('startAudioCall').disabled=true;$('startVideoCall').disabled=true;loadMessages();render();};
-$('search').addEventListener('input',render);$('menuToggle').onclick=()=>document.querySelector('.left').classList.toggle('menu-open');$('markNotificationsRead').onclick=markNotificationsRead;
+$('search').addEventListener('input',render);$('menuToggle').onclick=()=>document.querySelector('.left').classList.toggle('menu-open');$('markNotificationsRead').onclick=markNotificationsRead;$('enablePushNotifications').onclick=enablePushNotifications;
 document.querySelectorAll('.nav[data-filter]').forEach(n=>n.onclick=(event)=>{event?.preventDefault?.();filter=n.dataset.filter;document.querySelectorAll('.nav[data-filter]').forEach(x=>x.classList.toggle('active',x===n));if(filter==='messages'){activeChatId=null;$('startAudioCall').disabled=true;$('startVideoCall').disabled=true;loadMessages()}if(filter==='contacts'||filter==='friends')loadContacts();if(filter==='notifications')loadNotifications();if(filter==='share'){ $('shareAziButton').onclick=shareAzi; $('copyAziButton').onclick=copyAzi; }render();document.querySelector('.left').classList.remove('menu-open')});$('contactsQuickButton').onclick=()=>{filter='contacts';document.querySelectorAll('.nav[data-filter]').forEach(x=>x.classList.toggle('active',x.dataset.filter==='contacts'));loadContacts();render()};$('contactsSearch').addEventListener('input',renderContacts);
 function shareAzi(){const url='https://azizullahezati27-bot.github.io/Azi/';if(navigator.share){navigator.share({title:'AZi',text:'Discover AZi',url}).catch(()=>{})}else copyAzi()}\nfunction copyAzi(){const url='https://azizullahezati27-bot.github.io/Azi/';if(navigator.clipboard?.writeText){navigator.clipboard.writeText(url).then(()=>toast('AZi link copied')).catch(()=>toast(url))}else toast(url)}\nfunction applyAccent(accent,accent2){document.body.style.setProperty('--accent',accent);document.body.style.setProperty('--accent2',accent2);document.body.style.setProperty('--picker-accent',accent);document.querySelectorAll('.theme-swatch').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.accent===accent)));}
 $('themePickerToggle').onclick=()=>{const options=$('themePickerOptions');options.hidden=!options.hidden};
@@ -440,11 +502,12 @@ const savedAccent=localStorage.getItem('azi_accent'),savedAccent2=localStorage.g
 $('theme').onclick=()=>{document.body.classList.toggle('dark');localStorage.setItem('azi_dark',document.body.classList.contains('dark'))};if(localStorage.getItem('azi_dark')==='true')document.body.classList.add('dark');
 
 async function start(){
+ registerPushWorker().then(()=>refreshPushStatus()).catch(error=>console.warn('AZi service worker:',error));
  if(!db){$('feed').innerHTML='<div class="panel empty">اتصال سرویس آنلاین بارگذاری نشد. لطفاً اتصال اینترنت و دسترسی CDN را بررسی کنید.</div>';return}
  const {data:{session}}=await db.auth.getSession();user=session?.user||null;
  if(user){try{const {data}=await db.from('azi_app_profiles').select('*').eq('id',user.id).maybeSingle();profile=data||null;if(!profile)await ensureProfile()}catch(e){toast('Could not load profile: '+e.message)}}
  updateAccount();await loadFeed();setupMessageRealtime();
- db.auth.onAuthStateChange((_event,session)=>{user=session?.user||null;profile=null;setTimeout(async()=>{if(user){try{const {data}=await db.from('azi_app_profiles').select('*').eq('id',user.id).maybeSingle();profile=data||null;if(!profile)await ensureProfile()}catch(e){toast(e.message)}}updateAccount();await loadFeed();setupMessageRealtime();await loadNotifications()},0)});
+ db.auth.onAuthStateChange((_event,session)=>{user=session?.user||null;profile=null;setTimeout(async()=>{if(user){try{const {data}=await db.from('azi_app_profiles').select('*').eq('id',user.id).maybeSingle();profile=data||null;if(!profile)await ensureProfile()}catch(e){toast(e.message)}}updateAccount();await loadFeed();setupMessageRealtime();await loadNotifications();await refreshPushStatus()},0)});
 }
 start();
 })();
