@@ -240,3 +240,108 @@ html,body{width:100%;height:100%;min-height:100%;overflow:hidden}
 
 /* Three 50-poem collections in Messenger */
 .library-tabs small{display:block;font-size:11px;opacity:.72}.library-layout{display:grid;grid-template-columns:minmax(220px,.8fr) minmax(0,1.5fr);gap:14px;align-items:start}.library-list-wrap,.library-reader,.library-shared{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:14px;min-width:0}.library-status{color:var(--muted);font-size:13px}.library-poem-list{display:grid;gap:6px;max-height:55vh;overflow:auto}.library-poem-item{display:flex;align-items:center;gap:10px;width:100%;text-align:right;padding:10px;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--text);cursor:pointer}.library-poem-item:hover,.library-poem-item.selected{background:var(--bg);border-color:var(--line)}.library-poem-number{font-size:12px;color:var(--muted);min-width:24px}.library-reader{position:sticky;top:10px}.library-reader h3{margin-top:0}.library-poem-text{white-space:pre-wrap;line-height:2.1;direction:rtl;text-align:center;max-height:65vh;overflow:auto;padding:10px 2px}.library-source,.library-attribution,.library-shared p{font-size:12px;color:var(--muted);line-height:1.7}.library-source a{color:var(--accent2)}.library-attribution{margin:12px 2px}.library-shared{margin-top:12px}@media(max-width:700px){.library-layout{grid-template-columns:1fr}.library-reader{position:static}.library-poem-list{max-height:32vh}.library-poem-text{max-height:48vh}}
+
+
+/* AZi Messenger redesign: Viber-inspired conversation surfaces + Telegram-style navigation.
+   Retire all legacy gold/yellow tokens and keep a consistent violet/blue identity. */
+:root{
+  color-scheme:light;
+  --accent:#6658d3;
+  --accent2:#5144bd;
+  --bg:#f4f6fb;
+  --panel:#ffffff;
+  --panel2:#eef1f8;
+  --line:#e2e6f0;
+  --text:#20263a;
+  --muted:#7b8499;
+  --bubble:#f0f1fa;
+  --app-canvas:#f4f6fb;
+  --surface-unified:#ffffff;
+  --menu-ink:#29304a;
+  --shadow:0 12px 34px #25305a0d;
+}
+body{background:var(--app-canvas)!important;background-image:none!important;color:var(--text)}
+.app-shell,.sidebar,.chat-panel,.feature-view,.conversation,.messages-area,.bottom-nav{
+  background:var(--surface-unified)!important;
+}
+.brand-mark,.welcome-logo,.avatar{
+  background:linear-gradient(145deg,#796bea,#5548c6)!important;
+  color:#fff!important;
+}
+.primary-btn,.send-btn{
+  background:linear-gradient(135deg,#7467e8,#5548c6)!important;
+  color:#fff!important;
+  border-color:transparent!important;
+}
+.icon-btn,.tool-btn,.secondary-btn{
+  background:var(--panel2)!important;
+  color:var(--accent2)!important;
+  border:1px solid var(--line)!important;
+}
+.palette-btn{
+  background:linear-gradient(135deg,#6658d3,#229ed9)!important;
+  border:0!important;
+  color:transparent!important;
+}
+.top-search,.composer,.modal input,.auth-label input{
+  background:var(--panel2)!important;
+  border-color:var(--line)!important;
+}
+.top-search:focus-within,.composer:focus-within{
+  border-color:var(--accent)!important;
+  box-shadow:0 0 0 3px #6658d31a;
+}
+.filter.active,.nav-item.active{
+  background:#6658d316!important;
+  border-color:#6658d355!important;
+  color:var(--accent2)!important;
+}
+.nav-item span,.eyebrow,.settings-symbol,.settings-group h3,.empty-contacts span{
+  color:var(--accent)!important;
+}
+.message-bubble{background:#f0f1fa!important;border-color:#e0e3f1!important;color:#252b40!important}
+.message-bubble.mine{
+  background:#e7e4ff!important;
+  border-color:#d4ceff!important;
+  color:#28234e!important;
+}
+.notice{background:#6658d30d!important;border-color:#6658d32b!important;color:#68708a!important}
+.contact-avatar{background:linear-gradient(145deg,#e4e1ff,#d4e9ff)!important;color:#5548c6!important}
+.bottom-nav{
+  border:1px solid var(--line)!important;
+  border-radius:20px!important;
+  box-shadow:0 10px 28px #25305a12!important;
+}
+.nav-item{border-radius:14px!important}
+.nav-item.active{box-shadow:inset 0 0 0 1px #6658d322!important}
+body.dark{
+  color-scheme:dark;
+  --accent:#a69cff;
+  --accent2:#c0baff;
+  --bg:#111522;
+  --panel:#191e2d;
+  --panel2:#22293b;
+  --line:#30384e;
+  --text:#f0f1fa;
+  --muted:#a0a8bc;
+  --bubble:#242b40;
+  --app-canvas:#111522;
+  --surface-unified:#191e2d;
+  --menu-ink:#eef0fa;
+  --shadow:0 12px 34px #0004;
+  background:var(--app-canvas)!important;
+}
+body.dark .message-bubble{background:#242b40!important;border-color:#343d57!important;color:#f0f1fa!important}
+body.dark .message-bubble.mine{background:#39345f!important;border-color:#514a83!important;color:#fff!important}
+body.dark .notice{background:#a69cff12!important;border-color:#a69cff35!important;color:#c1c5d8!important}
+body.dark .contact-avatar{background:#343052!important;color:#c0baff!important}
+body.dark .brand-mark,body.dark .welcome-logo,body.dark .avatar{background:linear-gradient(145deg,#8e82f5,#5144bd)!important;color:#fff!important}
+body.dark .primary-btn,body.dark .send-btn{background:linear-gradient(135deg,#8e82f5,#6658d3)!important;color:#fff!important}
+.auth-screen{background:radial-gradient(ellipse at 15% 0,#e9e7ff 0,transparent 42%),var(--bg)!important}
+body.dark .auth-screen{background:radial-gradient(ellipse at 15% 0,#29254a 0,transparent 42%),var(--bg)!important}
+.library-tabs .active,.library-poem-item.selected{border-color:var(--accent)!important;background:#6658d312!important}
+.online-dot{background:#35b887!important}
+@media(max-width:760px){
+ .bottom-nav{background:var(--surface-unified)!important;border-color:var(--line)!important}
+ .nav-item.active{background:#6658d316!important}
+}
