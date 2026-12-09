@@ -26,3 +26,12 @@ AZi Messenger is a separate, RTL private-messaging app using the shared AZi Supa
 
 ## Deployment
 The web app is served from `/messenger/` in the AZi repository. A successful APK build does not prove that all app workflows work on real devices.
+
+
+## Community and creator workspace update
+- Messenger now includes group and channel views with public/private visibility, member roles, invitations, channel subscriptions, group messages, and owner-only channel publishing.
+- Community tables and row-level security policies are defined in `supabase/migrations/20261210170000_azi_messenger_communities.sql` and `20261210180000_azi_messenger_community_controls.sql`.
+- The app includes a three-lane animated contact-name ticker, a vertically scrollable quick menu, expanded image preview/download controls, and modern video download links.
+- The creator dashboard reads the signed-in user's AZi video counts and any recorded creator earnings from the existing creator tables. It does not initiate payments or calculate unverified earnings.
+- Group conference calls are not active yet. The current WebRTC call path is one-to-one; multi-participant conference requires a configured SFU media service and separate group-call signaling.
+- Verify community creation, joining, invitations, role changes, media downloads, and dashboard access with at least two test accounts before public release.
