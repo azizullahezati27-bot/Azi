@@ -16,6 +16,7 @@ After GitHub Pages is enabled for the `main` branch with `/(root)`, open:
 - Online public feed with text and image posts
 - Image upload to the `azi-app-media` Storage bucket (JPEG, PNG, WebP, GIF; max 5 MB)
 - Likes, comments, saved posts, search, share, and deleting your own posts
+- Mutual-follow friends list and live notifications for AZi likes, comments, and new followers
 - Light and dark themes
 - Row Level Security policies on AZi app tables and media uploads
 
@@ -36,6 +37,10 @@ AZi's application data is separated by table and storage-bucket names. Existing 
 3. Email confirmation behavior is controlled by the Supabase Auth settings. If confirmation is enabled, a new user must confirm the email before signing in.
 4. Public posts and public feed images are readable by anyone. Users can create, update, or delete only their own posts; comments and likes require an authenticated user. Storage uploads are restricted to the signed-in user's own folder.
 5. Configure the Supabase Auth Site URL and Redirect URLs to include the GitHub Pages address above.
+
+## Social activity notifications
+
+The migration `supabase/migrations/20261209130000_azi_social_activity_notifications.sql` adds secure database-triggered notifications to the existing `azi_notifications` table and enables Supabase Realtime delivery. The app reads only the signed-in user's notifications and supports marking them as read.
 
 ## Not yet included
 
