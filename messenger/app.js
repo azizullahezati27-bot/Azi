@@ -23,7 +23,7 @@ async function submitAuth(){
   if(error)throw error;
   showApp(data.user);await loadConversations();toast('Signed in.');
  }catch(error){authMessage(error.message||'Sign-in failed.',true);}
- finally{$('authSubmit').disabled=false;$('authSubmit').textContent='ورود';}
+ finally{$('authSubmit').disabled=false;$('authSubmit').textContent='Sign in';}
 }
 function openModal(){$('modalBackdrop').classList.remove('hidden');$('newContactName').value='';$('contactResults').innerHTML='';$('newContactName').focus();}
 function closeModal(){$('modalBackdrop').classList.add('hidden');}
@@ -135,7 +135,7 @@ function renderMessage(message){
  const meta=document.createElement('small');meta.textContent=new Date(message.created_at).toLocaleTimeString('fa-AF',{hour:'2-digit',minute:'2-digit'});node.appendChild(meta);area.appendChild(node);area.scrollTop=area.scrollHeight;
 }
 async function loadMessages(conversationId){
- const area=$('messagesArea');area.innerHTML='<div class="date-pill">گفت‌وگو</div>';
+ const area=$('messagesArea');area.innerHTML='<div class="date-pill">Conversation</div>';
  const [messages,media]=await Promise.all([
   client.from('direct_messages').select('id,conversation_id,sender_id,body,created_at,deleted_for_everyone_at').eq('conversation_id',conversationId).order('created_at',{ascending:false}).limit(200),
   client.from('direct_message_media').select('id,conversation_id,sender_id,media_kind,object_path,original_name,content_type,byte_size,play_count,created_at,delete_after').eq('conversation_id',conversationId).order('created_at',{ascending:false}).limit(100)
@@ -177,7 +177,7 @@ async function uploadMedia(file,forcedKind){
  try{
   const {error:uploadError}=await client.storage.from(PRIVATE_MEDIA_BUCKET).upload(path,file,{contentType:file.type,upsert:false});
   if(uploadError)throw uploadError;
-  const expiresAt=kind==='audio'?null:new Date(Date.now()+12*60*60*1000).toISOString();
+  const expiresAt=kind==='audio'?null:new Date(Date.now()+(kind==='image'?20:12)*60*60*1000).toISOString();
   const {data,error}=await client.from('direct_message_media').insert({conversation_id:state.activeConversationId,sender_id:state.user.id,media_kind:kind,object_path:path,original_name:safeName,content_type:file.type,byte_size:file.size,play_count:0,delete_after:expiresAt,fallback_delete_at:null}).select('id,conversation_id,sender_id,media_kind,object_path,original_name,content_type,byte_size,created_at,delete_after').single();
   if(error){await client.storage.from(PRIVATE_MEDIA_BUCKET).remove([path]);throw error;}
   await renderMedia(data);toast('File sent to conversation.');
@@ -193,11 +193,28 @@ async function renderMedia(row){
  const url=data.signedUrl;
  if(row.media_kind==='image'){const img=document.createElement('img');img.src=url;img.alt=row.original_name||'Image';img.loading='lazy';img.className='chat-media';node.appendChild(img);}
  else if(row.media_kind==='video'){const video=document.createElement('video');video.src=url;video.controls=true;video.playsInline=true;video.className='chat-media';node.appendChild(video);}
- else if(row.media_kind==='audio'){const audio=document.createElement('audio');audio.src=url;audio.controls=true;audio.preload='metadata';let counted=false;audio.addEventListener('play',async()=>{if(counted)return;counted=true;audio.pause();try{const {data,error}=await client.rpc('register_direct_media_play',{target_media:row.id});if(error)throw error;const result=Array.isArray(data)?data[0]:data;meta.textContent='Play '+result.plays+' of 3'+(result.plays>=3?' · This audio expires after two minutes':'');audio.play().catch(()=>{});}catch(error){counted=false;audio.pause();toast(error.message||'Could not register audio playback.');}}, {once:false});node.appendChild(audio);}
+ else if(row.media_kind==='audio'){const audio=document.createElement('audio');audio.src=url;audio.controls=true;audio.preload='metadata';let counted=false;audio.addEventListener('play',async()=>{if(counted)return;counted=true;audio.pause();try{const {data,error}=await client.rpc('register_direct_media_play',{target_media:row.id});if(error)throw error;const result=Array.isArray(data)?data[0]:data;meta.textContent='Play '+result.plays+' of 2'+(result.plays>=2?' · Expires in 2 minutes':'');audio.play().catch(()=>{});}catch(error){counted=false;audio.pause();toast(error.message||'Could not register audio playback.');}}, {once:false});node.appendChild(audio);}
  else{const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Download file';link.className='media-download';node.appendChild(link);}
- const meta=document.createElement('small');meta.textContent=(row.byte_size/1024/1024).toFixed(2)+' MB'+(row.delete_after?' · Automatically deleted after 12 hours':'');node.appendChild(meta);
+ const meta=document.createElement('small');meta.textContent=(row.byte_size/1024/1024).toFixed(2)+' MB'+(row.media_kind==='image'?' · 20-hour expiry':row.media_kind==='audio'?' · 2 plays, then 2-minute expiry':row.delete_after?' · Expiry scheduled':'');node.appendChild(meta);
  area.appendChild(node);area.scrollTop=area.scrollHeight;
 }
+
+let speechRecognition=null;
+function speechPreferences(){return {enabled:localStorage.getItem('azi-speech-enabled')!=='false',language:localStorage.getItem('azi-speech-language')||'en-US'};}
+function startDictation(){
+ const prefs=speechPreferences();if(!prefs.enabled){toast('Speech-to-text is disabled in Settings.');return;}
+ const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!Speech){toast('Speech recognition is not supported here. Try Chrome on Android.');return;}
+ if(speechRecognition){speechRecognition.stop();speechRecognition=null;$('dictationBtn').classList.remove('recording');$('dictationBtn').textContent='🎤';return;}
+ speechRecognition=new Speech();speechRecognition.lang=prefs.language;speechRecognition.continuous=true;speechRecognition.interimResults=true;
+ const input=$('messageInput'),startText=input.value.trim();let finalText='';
+ speechRecognition.onresult=event=>{let interim='';for(let i=event.resultIndex;i<event.results.length;i++){const phrase=event.results[i][0].transcript;if(event.results[i].isFinal)finalText+=phrase+' ';else interim+=phrase;}input.value=(startText?startText+' ':'')+finalText+interim;input.focus();};
+ speechRecognition.onerror=event=>toast('Speech input: '+(event.error||'recognition error'));
+ speechRecognition.onend=()=>{speechRecognition=null;$('dictationBtn').classList.remove('recording');$('dictationBtn').textContent='🎤';};
+ try{speechRecognition.start();$('dictationBtn').classList.add('recording');$('dictationBtn').textContent='■';toast('Listening. Speak to type your message.');}catch(error){speechRecognition=null;toast('Could not start speech recognition.');}
+}
+function initSpeechSettings(){const p=speechPreferences(),t=$('speechSetting'),l=$('dictationLanguage');if(!t||!l)return;t.checked=p.enabled;l.value=p.language;t.addEventListener('change',()=>localStorage.setItem('azi-speech-enabled',String(t.checked)));l.addEventListener('change',()=>localStorage.setItem('azi-speech-language',l.value));}
+
 let recorder=null,recordStream=null,recordChunks=[];
 async function toggleRecording(){
  if(recorder&&recorder.state==='recording'){recorder.stop();$('recordBtn').classList.remove('recording');$('recordBtn').textContent='🎙';return;}
@@ -351,9 +368,9 @@ function loadTheme(){const saved=localStorage.getItem('azi-messenger-theme')||lo
 $('authSubmit').addEventListener('click',submitAuth);$('authPassword').addEventListener('keydown',e=>{if(e.key==='Enter')submitAuth();});
 $('accountBtn').addEventListener('click',async()=>{if(!client)return;await client.auth.signOut();showAuth();authMessage('You have signed out.');});
 $('newChatBtn').addEventListener('click',openModal);$('createChatBtn').addEventListener('click',searchPeople);$('newContactName').addEventListener('input',()=>{clearTimeout(state.searchTimer);state.searchTimer=setTimeout(searchPeople,450);});$('cancelModal').addEventListener('click',closeModal);$('modalClose').addEventListener('click',closeModal);$('modalBackdrop').addEventListener('click',e=>{if(e.target===$('modalBackdrop'))closeModal();});
-$('sendBtn').addEventListener('click',sendMessage);$('messageInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage();}});$('fileBtn').addEventListener('click',()=>{$('fileInput').accept='image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.txt';$('fileInput').click();});$('imageBtn').addEventListener('click',()=>{$('fileInput').accept='image/*,video/*';$('fileInput').click();});$('fileInput').addEventListener('change',async e=>{const file=e.target.files[0];e.target.value='';await uploadMedia(file);});$('recordBtn').addEventListener('click',toggleRecording);$('locationBtn').addEventListener('click',shareLocation);$('audioCallBtn').addEventListener('click',()=>startGaopCall('audio'));$('videoCallBtn').addEventListener('click',()=>startGaopCall('video'));$('callAccept').addEventListener('click',acceptGaopCall);$('callEnableAudio').addEventListener('click',enableCallAudio);$('callMute').addEventListener('click',toggleCallMute);$('callCamera').addEventListener('click',toggleCallCamera);$('callEnd').addEventListener('click',endGaopCall);$('callClose').addEventListener('click',endGaopCall);$('detailsBtn').addEventListener('click',()=>toast('Contact ID: @'+(state.activePeer?.username||'')));$('themeBtn').addEventListener('click',()=>{document.body.classList.toggle('dark');localStorage.setItem('azi-messenger-theme',document.body.classList.contains('dark')?'dark':'light');});$('searchInput').addEventListener('input',renderContactList);
+$('sendBtn').addEventListener('click',sendMessage);$('messageInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage();}});$('fileBtn').addEventListener('click',()=>{$('fileInput').accept='image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.txt';$('fileInput').click();});$('imageBtn').addEventListener('click',()=>{$('fileInput').accept='image/*,video/*';$('fileInput').click();});$('fileInput').addEventListener('change',async e=>{const file=e.target.files[0];e.target.value='';await uploadMedia(file);});$('recordBtn').addEventListener('click',toggleRecording);$('dictationBtn').addEventListener('click',startDictation);$('locationBtn').addEventListener('click',shareLocation);$('audioCallBtn').addEventListener('click',()=>startGaopCall('audio'));$('videoCallBtn').addEventListener('click',()=>startGaopCall('video'));$('callAccept').addEventListener('click',acceptGaopCall);$('callEnableAudio').addEventListener('click',enableCallAudio);$('callMute').addEventListener('click',toggleCallMute);$('callCamera').addEventListener('click',toggleCallCamera);$('callEnd').addEventListener('click',endGaopCall);$('callClose').addEventListener('click',endGaopCall);$('detailsBtn').addEventListener('click',()=>toast('Contact ID: @'+(state.activePeer?.username||'')));$('themeBtn').addEventListener('click',()=>{document.body.classList.toggle('dark');localStorage.setItem('azi-messenger-theme',document.body.classList.contains('dark')?'dark':'light');});$('searchInput').addEventListener('input',renderContactList);
 async function init(){
- loadTheme();if(!client){authMessage('Supabase connection is unavailable.',true);return;}
+ loadTheme();initSpeechSettings();if(!client){authMessage('Supabase connection is unavailable.',true);return;}
  const {data:{session},error}=await client.auth.getSession();if(error){authMessage(error.message,true);return;}
  if(session){showApp(session.user);await loadConversations();}else showAuth();
  client.auth.onAuthStateChange((event,session)=>{if(session&&event==='SIGNED_IN'){showApp(session.user);loadConversations();}if(!session&&event==='SIGNED_OUT')showAuth();});
