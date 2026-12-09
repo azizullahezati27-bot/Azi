@@ -4,11 +4,12 @@ import { AccessToken } from "npm:livekit-server-sdk@2.20.1";
 
 const allowedOrigins = new Set([
   "https://azizullahezati27.github.io",
+  "https://azizullahezati27-bot.github.io",
   "http://localhost:5500",
   "http://127.0.0.1:5500",
 ]);
 const corsHeaders = (origin: string | null) => ({
-  "Access-Control-Allow-Origin": origin && allowedOrigins.has(origin) ? origin : "https://azizullahezati27.github.io",
+  "Access-Control-Allow-Origin": origin && allowedOrigins.has(origin) ? origin : "https://azizullahezati27-bot.github.io",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Vary": "Origin",
