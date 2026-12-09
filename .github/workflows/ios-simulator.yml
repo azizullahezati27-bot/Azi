@@ -41,6 +41,7 @@ jobs:
 
       - name: Validate AZi JavaScript and unified call wiring
         run: |
+          node --check calls.js
           node --check messenger/app.js
           python3 - <<'PY'
           import re
