@@ -5,11 +5,11 @@ const SUPABASE_URL = 'https://vwapnekvffclveogeqkm.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_lrsWM95rZcWpuq1hN7a_wQ_pcQIObTV';
 const SHARED_AUTH_STORAGE_KEY = 'sb-vwapnekvffclveogeqkm-auth-token';
 const client = window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, { auth: { storageKey: SHARED_AUTH_STORAGE_KEY, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }) : null;
-const state = { user:null, conversations:[], activeConversationId:null, activePeer:null, realtime:null, searchTimer:null, call:null, callRoom:null, callJoining:false, callMuted:false, callCamera:false };
+const state = { user:null, conversations:[], activeConversationId:null, activePeer:null, realtime:null, searchTimer:null, call:null, callRoom:null, callJoining:false, callMuted:false, callCamera:false, callPollTimer:null };
 const toast = message => { const el=$('toast'); if(!el)return; el.textContent=message; el.classList.add('show'); clearTimeout(toast.timer); toast.timer=setTimeout(()=>el.classList.remove('show'),2800); };
 function authMessage(message,isError=false){$('authMessage').textContent=message;$('authMessage').style.color=isError?'#e58d99':'var(--accent2)';}
 function showApp(user){state.user=user;$('authScreen').hidden=true;document.querySelector('.app-shell').classList.remove('hidden');$('accountBtn').textContent=(user.user_metadata?.display_name||user.email||user.phone||'A').trim()[0].toUpperCase();loadTheme();startRealtime();}
-function showAuth(){state.user=null;state.activeConversationId=null;state.activePeer=null;stopRealtime();window.location.replace('../');}
+function showAuth(){state.user=null;state.activeConversationId=null;state.activePeer=null;stopRealtime();stopCallPolling();window.location.replace('../');}
 async function submitAuth(){
  if(!client){authMessage('کتابخانه اتصال بارگذاری نشد؛ اینترنت را بررسی و صفحه را تازه کنید.',true);return;}
  const identifier=$('authIdentifier').value.trim(),password=$('authPassword').value;
@@ -101,7 +101,22 @@ async function startDirectConversation(profile){
  }catch(error){toast('ایجاد گفت‌وگو ناموفق بود: '+error.message);}
 }
 function stopRealtime(){if(state.realtime&&client){client.removeChannel(state.realtime);state.realtime=null;}}
-function startRealtime(){if(!client||!state.user||state.realtime)return;state.realtime=client.channel('gaop-user-inbox').on('postgres_changes',{event:'INSERT',schema:'public',table:'direct_messages'},payload=>{loadConversations();if(payload.new.conversation_id===state.activeConversationId)renderMessage(payload.new);}).on('postgres_changes',{event:'INSERT',schema:'public',table:'direct_message_media'},payload=>{if(payload.new.conversation_id===state.activeConversationId)renderMedia(payload.new);loadConversations();}).on('postgres_changes',{event:'*',schema:'public',table:'gaop_calls'},payload=>handleCallRealtime(payload)).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')toast('اتصال زنده پیام‌ها قطع شد؛ اینترنت را بررسی کنید.');});}
+function startCallPolling(){if(state.callPollTimer||!client||!state.user)return;state.callPollTimer=setInterval(pollCallState,2200);void pollCallState();}
+function stopCallPolling(){if(state.callPollTimer){clearInterval(state.callPollTimer);state.callPollTimer=null;}}
+async function pollCallState(){
+ if(!client||!state.user)return;
+ try{
+  if(state.call){
+   const {data,error}=await client.from('gaop_calls').select('*').eq('id',state.call.id).maybeSingle();
+   if(!error&&data&&data.status!==state.call.status)await handleCallRealtime({eventType:'UPDATE',new:data});
+   return;
+  }
+  const cutoff=new Date(Date.now()-90*1000).toISOString();
+  const {data,error}=await client.from('gaop_calls').select('*').eq('callee_id',state.user.id).eq('status','ringing').gte('created_at',cutoff).order('created_at',{ascending:false}).limit(1).maybeSingle();
+  if(!error&&data)await handleCallRealtime({eventType:'INSERT',new:data});
+ }catch(error){console.warn('AZi call polling failed',error);}
+}
+function startRealtime(){if(!client||!state.user||state.realtime)return;state.realtime=client.channel('gaop-user-inbox').on('postgres_changes',{event:'INSERT',schema:'public',table:'direct_messages'},payload=>{loadConversations();if(payload.new.conversation_id===state.activeConversationId)renderMessage(payload.new);}).on('postgres_changes',{event:'INSERT',schema:'public',table:'direct_message_media'},payload=>{if(payload.new.conversation_id===state.activeConversationId)renderMedia(payload.new);loadConversations();}).on('postgres_changes',{event:'*',schema:'public',table:'gaop_calls'},payload=>handleCallRealtime(payload)).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){toast('اتصال زنده پیام‌ها قطع شد؛ بررسی تماس از مسیر جایگزین ادامه می‌یابد.');}});startCallPolling();}
 function renderMessage(message){
  const area=$('messagesArea');if(area.querySelector('[data-message-id="'+message.id+'"]'))return;
  const node=document.createElement('div');node.className='message-bubble'+(message.sender_id===state.user.id?' mine':'');node.dataset.messageId=message.id;
