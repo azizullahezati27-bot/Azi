@@ -2,6 +2,15 @@ name: Build AZi Main Android APK
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - "package.json"
+      - "package-lock.json"
+      - "capacitor.config.json"
+      - "index.html"
+      - "www/**"
+      - "messenger/**"
+      - ".github/workflows/android-apk.yml"
   push:
     paths:
       - "package.json"
