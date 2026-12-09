@@ -2,8 +2,8 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#182536"><meta name="description" content="AZi — شبکه اجتماعی برای ارتباط، اندیشه و همدلی">
-<title>AZi — شبکه اجتماعی</title>
+<meta name="theme-color" content="#0b1018"><meta name="description" content="AZi — A social video and creator platform">
+<title>AZi | Social Video Platform</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <style>
 .message-btn{background:var(--soft);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:6px 9px;font-size:11px}.message-btn:disabled{display:none}.message-bubble{max-width:85%;padding:9px 12px;border-radius:13px;margin:7px 0;line-height:1.7;overflow-wrap:anywhere}.message-mine{margin-right:auto;background:var(--accent2)}.message-theirs{margin-left:auto;background:var(--panel);border:1px solid var(--line)}
@@ -12,6 +12,69 @@
 button,input,textarea{font:inherit}button{cursor:pointer}.top{height:68px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;padding:0 max(16px,calc((100% - 1160px)/2));gap:14px}.brand{font-size:28px;font-weight:900;letter-spacing:.5px;color:var(--text)}.brand i{font-style:normal;color:#91a5b9}.search{max-width:440px;flex:1;background:var(--soft);border-radius:14px;padding:12px 15px;color:var(--text);border:1px solid transparent;outline:none}.search:focus,input:focus,textarea:focus{border-color:#93a7ba}.iconbtn{width:42px;height:42px;border-radius:13px;background:var(--soft);color:var(--text);font-size:18px;border:1px solid var(--line)}.top-actions{display:flex;gap:8px;align-items:center}.layout{max-width:1160px;margin:24px auto;padding:0 16px;display:grid;grid-template-columns:220px minmax(0,650px) 230px;gap:20px}.panel,.post,.composer{background:var(--panel);border:1px solid var(--line);border-radius:19px;box-shadow:var(--shadow)}.side{padding:15px;height:max-content;position:sticky;top:88px}.nav{display:flex;align-items:center;gap:12px;padding:13px 12px;border-radius:12px;color:var(--muted);cursor:pointer;margin:3px 0}.nav:hover,.nav.active{background:var(--soft);color:var(--text)}.nav b{font-size:19px;width:24px;text-align:center}.section-title{font-size:12px;color:var(--muted);margin:20px 8px 8px}.profile-mini{display:flex;align-items:center;gap:10px;padding:8px}.avatar{width:43px;height:43px;border-radius:50%;background:linear-gradient(135deg,#cbd5df,#8498ad);display:grid;place-items:center;color:#fff;font-weight:bold;flex-shrink:0}.avatar.small{width:36px;height:36px;font-size:13px}.muted{color:var(--muted);font-size:12px}.main{min-width:0}.composer{padding:17px;margin-bottom:17px}.composer-head{display:flex;gap:12px;align-items:center}.composer textarea{width:100%;resize:vertical;min-height:76px;border:1px solid transparent;outline:0;background:transparent;color:var(--text);padding:14px 0;line-height:1.8}.compose-actions{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:12px;gap:8px}.subbtn{background:var(--soft);color:var(--text);border:1px solid var(--line);border-radius:11px;padding:10px 13px;margin-left:6px}.primary{background:#344b62;color:white;border:0;border-radius:11px;padding:11px 19px}.primary:disabled{opacity:.55;cursor:not-allowed}.post{padding:17px;margin-bottom:15px}.posthead{display:flex;align-items:center;gap:10px}.posthead .meta{flex:1;min-width:0}.posttext{line-height:1.95;margin:15px 0;white-space:pre-wrap;overflow-wrap:anywhere}.post img{width:100%;max-height:480px;object-fit:contain;background:var(--soft);border-radius:14px}.post-actions{display:flex;flex-wrap:wrap;gap:6px;border-top:1px solid var(--line);padding-top:12px;margin-top:13px}.action{background:transparent;color:var(--muted);padding:9px 12px;border-radius:10px;border:0}.action:hover,.action.liked{background:var(--soft);color:var(--danger)}.commentbox{display:none;margin-top:12px}.commentbox input,.authbox input{width:100%;padding:12px 13px;border:1px solid var(--line);background:var(--soft);color:var(--text);border-radius:12px;outline:0}.comment{font-size:13px;padding:9px 0;border-bottom:1px solid var(--line);line-height:1.7;overflow-wrap:anywhere}.right-card{padding:17px;margin-bottom:14px}.foot{font-size:11px;color:var(--muted);line-height:2;padding:10px}.empty{text-align:center;color:var(--muted);padding:34px 18px;line-height:1.9}.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#263748;color:white;padding:12px 18px;border-radius:12px;display:none;z-index:30;max-width:90%;text-align:center}.authbox{padding:17px;margin-bottom:17px}.authgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.authbox input{margin:5px 0}.authbox .full{grid-column:1/-1}.auth-switch{display:flex;gap:8px;margin-bottom:12px}.auth-switch button{flex:1}.status{font-size:12px;color:var(--muted);line-height:1.7;margin-top:8px}.hidden{display:none!important}.preview{width:100%;max-height:180px;object-fit:cover;border-radius:12px;margin-top:10px}.account-pill{font-size:12px;color:var(--muted);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.danger{color:var(--danger)}.post-menu{background:transparent;color:var(--muted);border:0;font-size:19px;padding:5px}.follow-btn{background:var(--soft);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:6px 9px;font-size:11px;white-space:nowrap}.follow-btn:disabled{display:none}
 @media(max-width:960px){.layout{grid-template-columns:190px minmax(0,1fr)}.right{display:none}}
 @media(max-width:650px){.top{height:60px;padding:0 10px;gap:8px}.search{max-width:none;min-width:0}.layout{display:block;margin:12px auto;padding:0 10px}.left{display:none}.composer,.post{border-radius:15px;padding:14px}.brand{font-size:24px}.account-pill{display:none}}
+
+/* AZi visual system refresh: obsidian, pearl and restrained champagne accents. */
+:root{
+ --bg:#0b1018;--panel:#121b27;--text:#f2f4f7;--muted:#9aa8b8;
+ --line:#263547;--soft:#1a2736;--accent:#d9bd83;--accent2:#344356;
+ --danger:#e17b83;--shadow:0 18px 48px #02060c66;
+ color-scheme:dark;
+}
+body{
+ background:
+  radial-gradient(ellipse at 12% -8%,#27384a88 0,transparent 42%),
+  radial-gradient(ellipse at 92% 4%,#4a3a2650 0,transparent 34%),
+  var(--bg);
+ color:var(--text);
+ font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+}
+body.dark{--bg:#080d14;--panel:#101925;--text:#f4f5f7;--muted:#9aa8b8;--line:#263547;--soft:#182535;--accent:#e1c58e;--accent2:#34485d;--shadow:0 18px 48px #0008}
+.top{
+ background:#101925eF;backdrop-filter:blur(18px);
+ border-bottom-color:#ffffff12;box-shadow:0 8px 30px #02060c30;
+}
+.brand{letter-spacing:1.8px;font-weight:850}
+.brand i{color:var(--accent)}
+.search{border:1px solid #ffffff10;background:#ffffff08}
+.search:focus,input:focus,textarea:focus{border-color:#d9bd83;box-shadow:0 0 0 3px #d9bd831c}
+.iconbtn,.subbtn,.follow-btn{
+ border-color:#ffffff14;background:linear-gradient(145deg,#ffffff0c,#ffffff04);
+ transition:transform .18s ease,border-color .18s ease,background .18s ease;
+}
+.iconbtn:hover,.subbtn:hover,.follow-btn:hover{transform:translateY(-1px);border-color:#d9bd8370}
+.panel,.post,.composer{
+ border-color:#ffffff12;
+ background:linear-gradient(155deg,#172332f5,#111a26f7);
+ box-shadow:var(--shadow);
+}
+.side{backdrop-filter:blur(16px)}
+.nav{transition:background .18s ease,color .18s ease}
+.nav:hover,.nav.active{background:linear-gradient(100deg,#d9bd8320,#d9bd8308);color:#f4e7ca}
+.nav b{color:var(--accent)}
+.avatar{background:linear-gradient(135deg,#e2cfaa,#8f7955);color:#17202b}
+.composer textarea::placeholder,.search::placeholder{color:#8292a4}
+.primary{
+ background:linear-gradient(120deg,#e0c58e,#b8945b);
+ color:#17202a;font-weight:750;
+ box-shadow:0 8px 22px #c2a16b24;
+ transition:transform .18s ease,filter .18s ease;
+}
+.primary:hover{transform:translateY(-1px);filter:brightness(1.06)}
+.post,.composer,.panel{border-radius:20px}
+.post img{border:1px solid #ffffff12}
+.action:hover,.action.liked{background:#d9bd8318;color:var(--accent)}
+.authbox{padding:22px}
+.authbox input,.commentbox input{
+ background:#0d1621;border-color:#2b3a4b;
+}
+.status,.muted{color:var(--muted)}
+.toast{background:#e1c58e;color:#17202a;font-weight:650;box-shadow:0 12px 34px #0006}
+@media(max-width:650px){
+ .top{background:#101925f5}
+ .layout{margin-top:10px}
+ .composer,.post{border-radius:17px}
+}
+
 </style>
 </head>
 <body>
