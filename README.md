@@ -46,10 +46,11 @@ This web version does not currently provide SMS/phone-number authentication, pri
 Open `index.html` through a local web server (not necessarily by double-clicking the file) or publish with GitHub Pages. The page loads Supabase JS v2 from jsDelivr, so an internet connection is required.
 
 
-## Android APK
+## Android and iOS builds
 
-This repository includes a Capacitor Android wrapper for the hosted AZi web application. The wrapper opens the HTTPS AZi site and allows navigation to the integrated AZi Messenger on the same GitHub Pages host.
+AZi uses Capacitor to package the hosted AZi application for mobile devices.
 
-To build an installable debug APK, open **Actions → Build AZi Android APK → Run workflow**. When the workflow completes, download the `AZi-Android-debug-APK` artifact and extract `app-debug.apk`.
+- **Android:** the GitHub Actions workflow builds an installable debug APK. Download the `AZi-Main-App-v1.0.2-debug-APK` artifact from the successful Android workflow run. A public release APK or Google Play AAB requires a protected signing key.
+- **iOS:** the iOS workflow builds an unsigned iOS Simulator app artifact. This supports simulator testing and project validation. Installing on a physical iPhone or distributing through TestFlight/App Store requires Apple signing credentials and an Apple Developer account.
 
-The debug APK is for installation/testing. A distributable release APK or Google Play AAB requires a separately configured signing key. Keep signing credentials in GitHub Actions secrets; never commit them to this repository.
+The app currently loads the hosted AZi website from GitHub Pages. A successful native wrapper build does not by itself verify every online feature or backend workflow on a physical device.
