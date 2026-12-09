@@ -279,7 +279,19 @@ function setupNotificationRealtime(){
  if(!user)return;
  notificationChannel=db.channel('azi-notifications-'+user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'azi_notifications',filter:'user_id=eq.'+user.id},()=>{loadNotifications()}).subscribe();
 }
-function renderFriends(){const list=contactProfiles.filter(p=>followingIds.has(p.id));$('friendsCount').textContent=list.length+' connections';$('friendsList').innerHTML=list.length?'<div style="display:grid;gap:9px">'+list.map(p=>'<div class="panel" style="padding:11px;display:flex;align-items:center;gap:10px"><div class="avatar small">'+esc((p.display_name||'A')[0].toUpperCase())+'</div><div style="flex:1"><b>'+esc(p.display_name||'AZi User')+'</b><div class="muted">AZi connection</div></div><button class="subbtn" onclick="contactMessage(\\''+p.id+'\\')">Message</button></div>').join('')+'</div>':'<div class="empty">Follow people to see your AZi connections here.</div>'}
+async function renderFriends(){
+ if(!user){$('friendsList').innerHTML='<div class="empty">برای دیدن دوستان وارد حساب شوید.</div>';return}
+ $('friendsList').innerHTML='<div class="empty">در حال بررسی ارتباط‌های دوطرفه…</div>';
+ const followed=[...followingIds];
+ if(!followed.length){$('friendsCount').textContent='0';$('friendsList').innerHTML='<div class="empty">دوستانی نمایش داده نمی‌شود. وقتی دو کاربر یکدیگر را دنبال کنند، اینجا ظاهر می‌شوند.</div>';return}
+ const {data,error}=await db.from('azi_app_follows').select('follower_id').eq('following_id',user.id).in('follower_id',followed);
+ if(error){$('friendsList').innerHTML='<div class="empty">بارگذاری دوستان ناموفق بود: '+esc(error.message)+'</div>';return}
+ const mutualIds=new Set((data||[]).map(x=>x.follower_id));
+ const list=contactProfiles.filter(p=>mutualIds.has(p.id));
+ $('friendsCount').textContent=String(list.length);
+ if(filter!=='friends')return;
+ $('friendsList').innerHTML=list.length?'<div style="display:grid;gap:9px">'+list.map(p=>'<div class="panel" style="padding:11px;display:flex;align-items:center;gap:10px"><div class="avatar small">'+esc((p.display_name||'A')[0].toUpperCase())+'</div><div style="flex:1"><b>'+esc(p.display_name||'AZi User')+'</b><div class="muted">دوستی دوطرفه در AZi</div></div><button class="subbtn" onclick="contactMessage(\\''+p.id+'\\')">پیام</button></div>').join('')+'</div>':'<div class="empty">هنوز دوستی دوطرفه ندارید. وقتی شما و کاربر دیگری یکدیگر را دنبال کنید، اینجا نمایش داده می‌شوید.</div>';
+}
 function render(){
  const inMessages=filter==='messages'&&!!user;const inContacts=filter==='contacts';const inFriends=filter==='friends';const inNotifications=filter==='notifications';const inShare=filter==='share';$('messagesPanel').classList.toggle('hidden',!inMessages);$('contactsPanel').classList.toggle('hidden',!inContacts);$('friendsPanel').classList.toggle('hidden',!inFriends);$('notificationsPanel').classList.toggle('hidden',!inNotifications);$('sharePanel').classList.toggle('hidden',!inShare);$('composer').classList.toggle('hidden',inMessages||inContacts||inFriends||inNotifications||inShare);$('feed').classList.toggle('hidden',inMessages||inContacts||inFriends||inNotifications||inShare);if(inFriends)renderFriends();if(inNotifications)loadNotifications();const showProfile=filter==='profile'&&!!user;$('profileSummary').classList.toggle('hidden',!showProfile);if(showProfile){$('profileTitle').textContent=profile?.display_name||nameOf();$('profileEmail').textContent=user.email||'';$('profileBio').textContent=profile?.bio||'هنوز معرفی کوتاهی نوشته نشده است.';const mine=posts.filter(p=>p.author_id===user.id);$('profileStats').textContent='تعداد پست‌ها: '+mine.length+' · عضو AZi از '+new Date(profile?.created_at||user.created_at).toLocaleDateString('fa-IR');$('profileAvatar').innerHTML=profile?.avatar_url?'<img src="'+esc(profile.avatar_url)+'" alt="Profile photo" style="width:100%;height:100%;object-fit:cover;border-radius:50%">':esc((nameOf()[0]||'A').toUpperCase())}
  const q=$('search').value.trim().toLocaleLowerCase();
