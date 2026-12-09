@@ -8,7 +8,7 @@
     "android:build:debug": "cd android && ./gradlew assembleDebug"
   },
   "dependencies": {
-    "@capacitor/android": "7.4.3",
+    "@capacitor/android": "7.6.9",
     "@capacitor/core": "7.4.3"
   },
   "devDependencies": {
