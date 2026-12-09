@@ -222,6 +222,10 @@ async function syncCallInboxAndState(){
    if(error)throw error;
    if(!data){await finishCall(false,'تماس دیگر در دسترس نیست');return}
    activeCall=data;
+   if(data.status==='ringing'&&Date.now()-new Date(data.created_at).getTime()>60000){
+    await db.from('azi_app_calls').update({status:'missed',ended_at:new Date().toISOString()}).eq('id',data.id).eq('status','ringing');
+    await finishCall(false,'تماس بی‌پاسخ ماند');return;
+   }
    if(['rejected','cancelled','ended','missed'].includes(data.status)){
     await finishCall(false,data.status==='rejected'?'تماس رد شد':'تماس پایان یافت');return;
    }
@@ -230,7 +234,8 @@ async function syncCallInboxAndState(){
     if(!activeRoom&&!callConnecting)await joinLiveCall(data);
    }
   }else{
-   const {data,error}=await db.from('azi_app_calls').select('*').eq('callee_id',user.id).eq('status','ringing').order('created_at',{ascending:false}).limit(1).maybeSingle();
+   const cutoff=new Date(Date.now()-60000).toISOString();
+   const {data,error}=await db.from('azi_app_calls').select('*').eq('callee_id',user.id).eq('status','ringing').gte('created_at',cutoff).order('created_at',{ascending:false}).limit(1).maybeSingle();
    if(error)throw error;
    if(data&&!activeCall)showIncomingCall(data);
   }
