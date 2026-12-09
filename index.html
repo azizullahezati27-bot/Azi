@@ -408,12 +408,16 @@ async function loadVideos(){
   return '<article class="post"><div class="posthead"><div class="meta"><b>'+esc(guestMode?'AZi Creator':(people[v.user_id]||'سازنده AZi'))+'</b><div class="muted">'+new Date(v.created_at).toLocaleDateString('fa-IR')+'</div></div></div><video controls playsinline preload="metadata" src="'+esc(v.video_url)+'" style="width:100%;max-height:70vh;background:#000;border-radius:14px;margin-top:12px"></video><h3>'+esc(v.title||'ویدئوی AZi')+'</h3><p class="posttext">'+esc(v.description||'')+'</p><div class="post-actions"><button class="action '+(liked?'liked':'')+'" onclick="toggleVideoLike(\''+v.id+'\')">♡ پسندیدن · '+vl.length+'</button><button class="action" onclick="toggleVideoComments(\''+v.id+'\')">▤ نظرها · '+vc.length+'</button></div><div id="videoComments'+v.id+'" class="commentbox" style="display:none">'+vc.map(x=>'<div class="comment"><b>'+esc(guestMode?'عضو AZi':(people[x.user_id]||'کاربر AZi'))+':</b> '+esc(x.body||'')+(x.audio_url?'<audio controls preload="none" src="'+esc(x.audio_url)+'"></audio>':'')+'</div>').join('')+'<div style="display:flex;gap:7px;margin-top:9px"><input id="videoCommentInput'+v.id+'" placeholder="نظر خود را بنویسید…" '+(!user?'disabled':'')+'><button class="voice-comment-btn" id="videoVoice'+v.id+'" onclick="recordVideoVoiceComment(\''+v.id+'\')" '+(!user?'disabled':'')+'>🎙</button><button class="primary" onclick="addVideoComment(\''+v.id+'\')" '+(!user?'disabled':'')+'>ارسال</button></div></div></article>'
  }).join('');
 }
+const videoLikePending=new Set();
 window.toggleVideoLike=async id=>{
  if(!user){toast('برای پسندیدن ویدئو وارد حساب شوید');return}
- const {data:existing,error:readError}=await db.from('azi_video_likes').select('video_id').eq('video_id',id).eq('user_id',user.id).maybeSingle();
- if(readError){toast(readError.message);return}
- const result=existing?await db.from('azi_video_likes').delete().eq('video_id',id).eq('user_id',user.id):await db.from('azi_video_likes').insert({video_id:id,user_id:user.id});
- if(result.error)toast(result.error.message);else loadVideos();
+ if(videoLikePending.has(id))return;videoLikePending.add(id);
+ const button=document.querySelector('[data-video-like="'+id+'"]');
+ const current=button?.classList.contains('liked')||false;
+ if(button){button.classList.toggle('liked',!current);const count=Number((button.textContent.match(/\\d+/)||['0'])[0]);button.textContent='♡ پسندیدن · '+Math.max(0,count+(current?-1:1))}
+ const result=current?await db.from('azi_video_likes').delete().eq('video_id',id).eq('user_id',user.id):await db.from('azi_video_likes').insert({video_id:id,user_id:user.id});
+ videoLikePending.delete(id);
+ if(result.error){if(button){button.classList.toggle('liked',current);const count=Number((button.textContent.match(/\\d+/)||['0'])[0]);button.textContent='♡ پسندیدن · '+Math.max(0,count+(current?1:-1))}toast(result.error.message)}
 };
 window.toggleVideoComments=id=>{const el=$('videoComments'+id);if(el)el.style.display=el.style.display==='block'?'none':'block'};
 window.addVideoComment=async id=>{
