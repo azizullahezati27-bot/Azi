@@ -1,0 +1,84 @@
+name: AZi Messenger Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "messenger/**"
+      - ".github/workflows/messenger-android-apk.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Validate Messenger web app
+        run: |
+          test -s messenger/index.html
+          test -s messenger/app.js
+          test -s messenger/app.css
+          node --check messenger/app.js
+
+      - name: Prepare Capacitor project
+        run: |
+          mkdir -p www
+          cp -R messenger/. www/
+          cat > package.json <<'EOF'
+          {
+            "name": "azi-messenger-android",
+            "version": "1.0.0",
+            "private": true,
+            "description": "AZi Messenger Android wrapper",
+            "scripts": {
+              "android:debug": "npx cap sync android"
+            },
+            "dependencies": {
+              "@capacitor/core": "7.6.9"
+            },
+            "devDependencies": {
+              "@capacitor/cli": "7.6.9",
+              "@capacitor/android": "7.6.9"
+            }
+          }
+          EOF
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "app.azi.messenger",
+            "appName": "AZi Messenger",
+            "webDir": "www"
+          }
+          EOF
+          npm install
+          npx cap add android
+          npx cap sync android
+
+      - name: Build debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AZi-Messenger-Android-debug-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
