@@ -32,7 +32,7 @@ Deno.serve(async (req: Request) => {
   }
   if (!authorization || !supabaseUrl || !publishableKey) return json({ error: "Unauthorized" }, 401);
 
-  const token = authorization.replace(/^Bearer\\s+/i, "");
+  const token = authorization.toLowerCase().startsWith("bearer ") ? authorization.slice(7).trim() : authorization.trim();
   if (!token) return json({ error: "Unauthorized" }, 401);
   const supabase = createClient(supabaseUrl, publishableKey, {
     global: { headers: { Authorization: "Bearer " + token } },
