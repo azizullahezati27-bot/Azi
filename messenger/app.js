@@ -41,7 +41,7 @@ async function submitAuth(){
   if(error)throw error;
   showApp(data.user);await loadConversations();toast('Signed in.');
  }catch(error){authMessage(error.message||'Sign-in failed.',true);}
- finally{$('authSubmit').disabled=false;$('authSubmit').textContent='ورود';}
+ finally{$('authSubmit').disabled=false;$('authSubmit').textContent=(M_TEXT[localStorage.getItem('azi_language')||'en']||M_TEXT.en)[6];}
 }
 function openModal(){$('modalBackdrop').classList.remove('hidden');$('newContactName').value='';$('contactResults').innerHTML='';$('newContactName').focus();}
 function closeModal(){$('modalBackdrop').classList.add('hidden');}
@@ -150,7 +150,7 @@ function renderMessage(message){
  const area=$('messagesArea');if(area.querySelector('[data-message-id="'+message.id+'"]'))return;
  const node=document.createElement('div');node.className='message-bubble'+(message.sender_id===state.user.id?' mine':'');node.dataset.messageId=message.id;
  node.textContent=message.deleted_for_everyone_at?'This message was deleted':message.body;
- const meta=document.createElement('small');meta.textContent=new Date(message.created_at).toLocaleTimeString('fa-AF',{hour:'2-digit',minute:'2-digit'});node.appendChild(meta);area.appendChild(node);area.scrollTop=area.scrollHeight;
+ const meta=document.createElement('small');meta.textContent=new Date(message.created_at).toLocaleTimeString(({fa:'fa-IR',prs:'fa-AF',ps:'ps-AF',ar:'ar',ur:'ur',uz:'uz',es:'es',fr:'fr',en:'en'})[localStorage.getItem('azi_language')||'en']||'en',{hour:'2-digit',minute:'2-digit'});node.appendChild(meta);area.appendChild(node);area.scrollTop=area.scrollHeight;
 }
 async function loadMessages(conversationId){
  const area=$('messagesArea');area.innerHTML='<div class="date-pill">گفت‌وگو</div>';
