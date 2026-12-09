@@ -135,3 +135,60 @@ body.dark{--app-canvas:#111a24;--surface-unified:#1b2734;--menu-ink:#edf3f8;back
  .nav-item span{font-size:25px}.nav-item small{font-size:10px}
 }
 @media(max-width:370px){.top-actions .icon-btn{display:grid}.nav-item{flex-basis:70px;min-width:70px}}
+
+
+/* Full-app palette: the selected accent tints every surface, text group, map and control. */
+:root{
+ --app-canvas:color-mix(in srgb,var(--accent) 9%,#edf1f5);
+ --surface-unified:color-mix(in srgb,var(--accent) 5%,#f8fafc);
+ --line:color-mix(in srgb,var(--accent) 30%,#cbd5df);
+ --menu-ink:color-mix(in srgb,var(--accent) 18%,#26384a);
+ --panel:color-mix(in srgb,var(--accent) 7%,#ffffff);
+ --panel2:color-mix(in srgb,var(--accent) 12%,#e6ebf1);
+ --bubble:color-mix(in srgb,var(--accent) 10%,#e9eef3);
+ --text:color-mix(in srgb,var(--accent) 12%,#263241);
+ --muted:color-mix(in srgb,var(--accent) 24%,#657386);
+}
+body.dark{
+ --app-canvas:color-mix(in srgb,var(--accent) 13%,#111a24);
+ --surface-unified:color-mix(in srgb,var(--accent) 9%,#1b2734);
+ --line:color-mix(in srgb,var(--accent) 32%,#354354);
+ --menu-ink:color-mix(in srgb,var(--accent) 18%,#edf3f8);
+ --panel:color-mix(in srgb,var(--accent) 9%,#18212c);
+ --panel2:color-mix(in srgb,var(--accent) 14%,#263443);
+ --bubble:color-mix(in srgb,var(--accent) 14%,#263443);
+ --text:color-mix(in srgb,var(--accent) 12%,#f1f4f8);
+ --muted:color-mix(in srgb,var(--accent) 24%,#aab7c6);
+}
+body,.app-shell{background:var(--app-canvas)!important;color:var(--text)!important}
+.sidebar,.chat-panel,.conversation,.feature-view,.settings-view,.messages-area,.modal,.call-card,.auth-card,.bottom-nav{
+ background:var(--surface-unified)!important;color:var(--text)!important;border-color:var(--line)!important
+}
+h1,h2,h3,h4,p,label,b,strong,small,span,a,.poem-line,.feature-note,.chat-person,.sidebar-footer,.settings-foot{
+ color:color-mix(in srgb,var(--text) 88%,var(--accent)) 
+}
+input,textarea,select,.composer,.search,.top-search,.date-pill,.notice,.message-bubble,.story-card,.setting-value{
+ background-color:color-mix(in srgb,var(--surface-unified) 88%,var(--accent) 12%)!important;
+ border-color:var(--line)!important;color:var(--text)!important
+}
+button,.icon-btn,.tool-btn,.secondary-btn,.primary-btn,.nav-item,.avatar,.send-btn{
+ border-color:color-mix(in srgb,var(--line) 55%,var(--accent))!important
+}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{
+ outline:2px solid var(--accent)!important;outline-offset:2px
+}
+.nav-item span,.eyebrow,.settings-symbol,.settings-group h3,.brand small,.top-search span,.palette-btn,.empty-contacts span{
+ color:var(--accent)!important
+}
+.nav-item.active,.filter.active{
+ background:color-mix(in srgb,var(--surface-unified) 78%,var(--accent) 22%)!important;
+ border-color:var(--accent)!important
+}
+.primary-btn,.send-btn,.avatar{
+ background:var(--accent)!important;color:#171923!important
+}
+.palette-preset{
+ max-width:104px;height:38px;padding:0 7px;border:1.5px solid var(--accent);
+ border-radius:11px;background:var(--surface-unified);color:var(--text);font-size:11px
+}
+@media(max-width:760px){.palette-preset{max-width:82px;font-size:10px;padding:0 4px}.top-actions{gap:5px}}
