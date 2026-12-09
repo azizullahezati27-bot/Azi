@@ -99,6 +99,12 @@ html{scroll-behavior:auto!important}*,*::before,*::after{scroll-behavior:auto!im
 .theme-swatch[aria-pressed="true"]{outline:2px solid var(--text);outline-offset:2px}
 .theme-picker[hidden] .theme-picker-options{display:none}
 .nav b svg{display:block;margin:auto}
+
+/* Keep every accent-driven control in sync with the five-color picker. */
+.search:focus,input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+.primary{background:linear-gradient(120deg,var(--accent),color-mix(in srgb,var(--accent) 68%,#27384a));color:#101925;box-shadow:0 8px 22px color-mix(in srgb,var(--accent) 18%,transparent)}
+.action:hover,.action.liked{background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
+.toast{background:var(--accent2);color:#f2f4f7}
 </style>
 </head>
 <body>
@@ -377,7 +383,7 @@ $('submitReport').onclick=async()=>{if(!user||!reportTargetId){toast('Sign in to
 $('messengerQuickLink').onclick=(event)=>{event.preventDefault();filter='messages';document.querySelectorAll('.nav[data-filter]').forEach(x=>x.classList.toggle('active',x.dataset.filter==='messages'));activeChatId=null;$('startAudioCall').disabled=true;$('startVideoCall').disabled=true;loadMessages();render();};
 $('search').addEventListener('input',render);
 document.querySelectorAll('.nav[data-filter]').forEach(n=>n.onclick=(event)=>{event?.preventDefault?.();filter=n.dataset.filter;document.querySelectorAll('.nav[data-filter]').forEach(x=>x.classList.toggle('active',x===n));if(filter==='messages'){activeChatId=null;$('startAudioCall').disabled=true;$('startVideoCall').disabled=true;loadMessages()}if(filter==='contacts')loadContacts();render()});$('contactsQuickButton').onclick=()=>{filter='contacts';document.querySelectorAll('.nav[data-filter]').forEach(x=>x.classList.toggle('active',x.dataset.filter==='contacts'));loadContacts();render()};$('contactsSearch').addEventListener('input',renderContacts);
-function applyAccent(accent,accent2){document.documentElement.style.setProperty('--accent',accent);document.documentElement.style.setProperty('--accent2',accent2);document.documentElement.style.setProperty('--picker-accent',accent);document.querySelectorAll('.theme-swatch').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.accent===accent)));}
+function applyAccent(accent,accent2){document.body.style.setProperty('--accent',accent);document.body.style.setProperty('--accent2',accent2);document.body.style.setProperty('--picker-accent',accent);document.querySelectorAll('.theme-swatch').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.accent===accent)));}
 $('themePickerToggle').onclick=()=>{const options=$('themePickerOptions');options.hidden=!options.hidden};
 document.querySelectorAll('.theme-swatch').forEach(button=>button.onclick=()=>{applyAccent(button.dataset.accent,button.dataset.accent2);localStorage.setItem('azi_accent',button.dataset.accent);localStorage.setItem('azi_accent2',button.dataset.accent2);$('themePickerOptions').hidden=true});
 const savedAccent=localStorage.getItem('azi_accent'),savedAccent2=localStorage.getItem('azi_accent2');if(savedAccent&&savedAccent2)applyAccent(savedAccent,savedAccent2);
