@@ -9,7 +9,7 @@
 :root{color-scheme:dark;--bg:#0b1018;--panel:#121b27;--text:#f2f4f7;--muted:#9aa8b8;--line:#263547;--gold:#d9bd83;--soft:#1a2736}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0,#27384a88,transparent 42%),var(--bg);color:var(--text);font:15px Inter,system-ui,Arial,sans-serif;min-height:100vh}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px max(18px,calc((100% - 1100px)/2));border-bottom:1px solid var(--line);background:#101925eF;position:sticky;top:0}
-.brand{font-size:25px;font-weight:900;letter-spacing:2px}.brand span{color:var(--gold)}main{max-width:1100px;margin:36px auto;padding:0 18px}.eyebrow{color:var(--gold);text-transform:uppercase;letter-spacing:2px;font-size:11px;font-weight:700}h1{margin:8px 0;font-size:clamp(26px,5vw,40px)}.muted{color:var(--muted);line-height:1.7}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-top:25px}.card{background:linear-gradient(155deg,#172332,#111a26);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 18px 48px #02060c66}.label{color:var(--muted);font-size:13px}.value{font-size:34px;font-weight:800;margin-top:10px;letter-spacing:-1px}.actions{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}.btn{border:1px solid var(--line);background:var(--soft);color:var(--text);padding:11px 16px;border-radius:11px;font-weight:650;cursor:pointer;text-decoration:none}.btn.primary{background:linear-gradient(120deg,#e0c58e,#b8945b);color:#17202a;border:0}.status{padding:13px 15px;background:#1a2736;border:1px solid var(--line);border-radius:12px;color:var(--muted);margin-top:18px}.identity{font-size:13px;color:var(--muted)}.warning{border-color:#745b34;color:#e6d1a6}.hidden{display:none!important}footer{max-width:1100px;margin:40px auto;padding:0 18px 30px;color:var(--muted);font-size:12px}@media(max-width:600px){header{padding:14px 16px}main{margin:24px auto}.value{font-size:30px}}
+.brand{font-size:25px;font-weight:900;letter-spacing:2px}.brand span{color:var(--gold)}main{max-width:1100px;margin:36px auto;padding:0 18px}.eyebrow{color:var(--gold);text-transform:uppercase;letter-spacing:2px;font-size:11px;font-weight:700}h1{margin:8px 0;font-size:clamp(26px,5vw,40px)}.muted{color:var(--muted);line-height:1.7}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-top:25px}.card{background:linear-gradient(155deg,#172332,#111a26);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 18px 48px #02060c66}.label{color:var(--muted);font-size:13px}.value{font-size:34px;font-weight:800;margin-top:10px;letter-spacing:-1px}.actions{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}.btn{border:1px solid var(--line);background:var(--soft);color:var(--text);padding:11px 16px;border-radius:11px;font-weight:650;cursor:pointer;text-decoration:none}.btn.primary{background:linear-gradient(120deg,#e0c58e,#b8945b);color:#17202a;border:0}.status{padding:13px 15px;background:#1a2736;border:1px solid var(--line);border-radius:12px;color:var(--muted);margin-top:18px}.identity{font-size:13px;color:var(--muted)}.warning{border-color:#745b34;color:#e6d1a6}.hidden{display:none!important}footer{max-width:1100px;margin:40px auto;padding:0 18px 30px;color:var(--muted);font-size:12px}.report-list{display:grid;gap:12px;margin-top:16px}.report{background:#121b27;border:1px solid var(--line);border-radius:14px;padding:16px}.report-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.report small{color:var(--muted)}.report p{white-space:pre-wrap;overflow-wrap:anywhere}.report-actions{display:flex;gap:8px;flex-wrap:wrap}.btn.danger{border-color:#744b4b;color:#ffcaca}@media(max-width:600px){header{padding:14px 16px}main{margin:24px auto}.value{font-size:30px}}
 </style>
 </head>
 <body>
@@ -30,7 +30,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 <div class="card"><div class="label">Pending payout requests</div><div class="value" id="payouts">—</div></div>
 <div class="card"><div class="label">Pending creator applications</div><div class="value" id="applications">—</div></div>
 </section>
-<div id="note" class="status warning hidden">This first admin release provides verified platform statistics only. User suspension, content removal, payout approval, and role management must be implemented as separate audited server-side actions before they are enabled.</div>
+<section id="reportsSection" class="hidden" style="margin-top:34px"><div class="eyebrow">Trust & safety</div><h2>Content reports</h2><div class="muted">Review user reports. Decisions are recorded in the admin audit log. This does not automatically delete content or suspend accounts.</div><div class="actions"><select id="reportFilter" class="btn" aria-label="Report status"><option value="pending">Pending</option><option value="reviewed">Reviewed</option><option value="dismissed">Dismissed</option><option value="all">All reports</option></select><button id="loadReports" class="btn">Load reports</button></div><div id="reportsStatus" class="status">Report queue has not been loaded.</div><div id="reports" class="report-list"></div></section>
+<div id="note" class="status warning hidden">Administrative actions are restricted. Report review is enabled and audited. Account suspension, content removal, payout approval, and role management remain disabled until their own safeguards and review flows are implemented.</div>
 </main>
 <footer>AZi · Restricted administrator area · Never share your account password or verification codes.</footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -56,6 +57,42 @@ async function loadStats(){
  setStatus('Administrator verification passed. Statistics updated: '+new Date().toLocaleString());
  $('refresh').disabled=false;
 }
+function el(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n}
+async function loadReports(){
+ $('loadReports').disabled=true;$('reportsStatus').textContent='Loading reports…';$('reports').replaceChildren();
+ const {data,error}=await db.rpc('azi_admin_list_content_reports',{p_status:$('reportFilter').value,p_limit:75});
+ if(error){$('reportsStatus').textContent='Could not load reports: '+error.message;$('loadReports').disabled=false;return}
+ if(!Array.isArray(data)||data.length===0){$('reportsStatus').textContent='No reports in this queue.';$('loadReports').disabled=false;return}
+ $('reportsStatus').textContent=data.length+' report(s) loaded.';
+ for(const item of data){
+   const card=el('article','report');const head=el('div','report-head');
+   const title=el('strong','',item.target_type+' · '+item.reason);
+   const status=el('small','',item.status+' · '+new Date(item.created_at).toLocaleString());
+   head.append(title,status);card.append(head);
+   card.append(el('p','',item.details||'No additional details.'));
+   card.append(el('small','', 'Target ID: '+item.target_id+' · Reporter ID: '+item.reporter_id));
+   if(item.admin_note)card.append(el('p','muted','Admin note: '+item.admin_note));
+   if(item.status==='pending'){
+     const actions=el('div','report-actions');
+     const reviewed=el('button','btn','Mark reviewed');reviewed.type='button';
+     reviewed.onclick=()=>reviewReport(item.id,'reviewed');
+     const dismiss=el('button','btn danger','Dismiss report');dismiss.type='button';
+     dismiss.onclick=()=>reviewReport(item.id,'dismissed');
+     actions.append(reviewed,dismiss);card.append(actions);
+   }
+   $('reports').append(card);
+ }
+ $('loadReports').disabled=false;
+}
+async function reviewReport(id,decision){
+ const note=window.prompt('Optional administrator note (do not enter passwords or private data):','');
+ if(note===null)return;
+ const buttons=$('reports').querySelectorAll('button');buttons.forEach(b=>b.disabled=true);
+ const {data,error}=await db.rpc('azi_admin_review_content_report',{p_report_id:id,p_decision:decision,p_admin_note:note||null});
+ if(error){$('reportsStatus').textContent='Review failed: '+error.message;buttons.forEach(b=>b.disabled=false);return}
+ $('reportsStatus').textContent='Report marked '+decision+'. Audit entry recorded.';
+ await loadReports();
+}
 async function init(){
  let {data:{session}}=await db.auth.getSession();
  if(!session){setStatus('Sign in to AZi with the authorized administrator account, then reopen this page.');return}
@@ -68,9 +105,13 @@ async function init(){
  if(role!=='super_admin'){setStatus('Access denied. This account is not registered as Super Admin.');return}
  $('identity').textContent='Signed in: '+(session.user.email||'Administrator')+' · SUPER_ADMIN';
  $('refresh').hidden=false;$('signOut').hidden=false;
+ $('reportsSection').classList.remove('hidden');
  await loadStats();
+ await loadReports();
 }
 $('refresh').onclick=loadStats;
+$('loadReports').onclick=loadReports;
+$('reportFilter').onchange=loadReports;
 $('signOut').onclick=async()=>{await db.auth.signOut();location.href='./'};
 db.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){location.href='./'}});
 init().catch(e=>setStatus('Could not initialize admin dashboard: '+e.message));
