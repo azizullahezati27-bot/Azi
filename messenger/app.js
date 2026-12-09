@@ -16,7 +16,7 @@ window.AZI_MESSENGER = {
 };
 const toast = message => { const el=$('toast'); if(!el)return; el.textContent=message; el.classList.add('show'); clearTimeout(toast.timer); toast.timer=setTimeout(()=>el.classList.remove('show'),2800); };
 function authMessage(message,isError=false){$('authMessage').textContent=message;$('authMessage').style.color=isError?'#e58d99':'var(--accent2)';}
-function showApp(user){state.user=user;$('authScreen').hidden=true;document.querySelector('.app-shell').classList.remove('hidden');$('accountBtn').textContent=(user.user_metadata?.display_name||user.email||user.phone||'A').trim()[0].toUpperCase();loadTheme();startRealtime();}
+function showApp(user){state.user=user;renderNamePulse();$('authScreen').hidden=true;document.querySelector('.app-shell').classList.remove('hidden');$('accountBtn').textContent=(user.user_metadata?.display_name||user.email||user.phone||'A').trim()[0].toUpperCase();loadTheme();startRealtime();}
 function showAuth(){state.user=null;state.activeConversationId=null;state.activePeer=null;stopRealtime();stopCallPolling();window.location.replace('../');}
 async function submitAuth(){
  if(!client){authMessage('Could not load the connection library. Check your internet and refresh the page.',true);return;}
@@ -333,6 +333,7 @@ async function inviteCommunityMember(kind){
  if(inviteError){communityToast('Invite failed: '+inviteError.message);return;}
  communityToast('Member added.');
 }
+window.AZI_MESSENGER_UI={inviteGroup:()=>inviteCommunityMember('group'),inviteChannel:()=>inviteCommunityMember('channel')};
 async function loadCreatorDashboard(){
  if(!state.user)return;
  const status=$('creatorStatus');status.textContent='Loading your video statistics…';
