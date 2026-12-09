@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fa" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#10131d"><meta name="description" content="AZi Messenger — پیام‌رسان خصوصی متصل به AZi">
@@ -7,34 +7,34 @@
 <title>AZi Messenger</title>
 </head>
 <body>
-<section class="auth-screen" id="authScreen" dir="rtl">
+<section class="auth-screen" id="authScreen" dir="ltr">
   <div class="auth-card">
     <div class="auth-brand"><span class="brand-mark">A</span><div><b>AZi</b><small>MESSENGER</small></div></div>
-    <p class="eyebrow">حساب مشترک AZi</p>
-    <h1 id="authTitle">ورود به AZi Messenger</h1>
-    <p class="auth-copy">با حساب اصلی AZi وارد شوید؛ ثبت‌نام در این پیام‌رسان انجام نمی‌شود.</p>
+    <p class="eyebrow">Account مشترک AZi</p>
+    <h1 id="authTitle">Sign in به AZi Messenger</h1>
+    <p class="auth-copy">با Account اصلی AZi وارد شوید؛ ثبت‌نام در این پیام‌رسان انجام نمی‌شود.</p>
     
-    <label class="auth-label">ایمیل یا شماره تلفن<input id="authIdentifier" autocomplete="username" placeholder="ایمیل یا شماره با کد کشور" dir="auto"></label>
+    <label class="auth-label">Email یا Youره تلفن<input id="authIdentifier" autocomplete="username" placeholder="Email یا Youره با کد کشور" dir="auto"></label>
     <label class="auth-label">رمز عبور<input id="authPassword" type="password" autocomplete="current-password" placeholder="رمز عبور"></label>
-    <button class="primary-btn auth-submit" id="authSubmit">ورود</button>
-    <p class="auth-message" id="authMessage" role="status" aria-live="polite">برای ورود از اطلاعات حساب AZi استفاده کنید.</p>
-    <small class="auth-foot">برای ساخت حساب جدید، از برنامهٔ اصلی AZi استفاده کنید.</small>
+    <button class="primary-btn auth-submit" id="authSubmit">Sign in</button>
+    <p class="auth-message" id="authMessage" role="status" aria-live="polite">برای Sign in از اطلاعات Account AZi استفاده کنید.</p>
+    <small class="auth-foot">برای ساخت Account جدید، از برنامهٔ اصلی AZi استفاده کنید.</small>
   </div>
 </section>
 <div class="app-shell hidden">
-<header class="topbar"><a class="brand" href="./index.html"><span class="brand-mark">A</span><span><b>AZi</b><small>MESSENGER</small></span></a><div class="top-actions"><button class="icon-btn" id="themeBtn" title="تغییر حالت" aria-label="تغییر حالت روشن و تاریک">◐</button><button class="avatar" id="accountBtn" aria-label="خروج از حساب" title="خروج از حساب">A</button></div></header>
+<header class="topbar"><a class="brand" href="./index.html"><span class="brand-mark">A</span><span><b>AZi</b><small>MESSENGER</small></span></a><div class="top-actions"><button class="icon-btn" id="themeBtn" title="تغییر حالت" aria-label="تغییر حالت روشن و تاریک">◐</button><button class="avatar" id="accountBtn" aria-label="خروج از Account" title="خروج از Account">A</button></div></header>
 <main class="layout">
-<aside class="sidebar"><div class="sidebar-head"><div><p class="eyebrow">ارتباطات شما</p><h1>پیام‌ها</h1></div><button class="icon-btn" id="newChatBtn" title="گفت‌وگوی تازه" aria-label="گفت‌وگوی تازه">＋</button></div>
-<label class="search"><span>⌕</span><input id="searchInput" placeholder="جست‌وجوی مخاطب" autocomplete="off"></label>
-<div class="contact-list" id="contactList"><div class="empty-contacts"><span>✉</span><b>هنوز گفت‌وگویی ندارید</b><small>با شروع یک گفت‌وگو، مخاطبین شما اینجا نمایش داده می‌شوند.</small></div></div>
-<div class="sidebar-footer"><span class="online-dot"></span> ارتباطات خصوصی شما در یک جا</div></aside>
+<aside class="sidebar"><div class="sidebar-head"><div><p class="eyebrow">ارتباطات You</p><h1>پیام‌ها</h1></div><button class="icon-btn" id="newChatBtn" title="گفت‌وگوی تازه" aria-label="گفت‌وگوی تازه">＋</button></div>
+<label class="search"><span>⌕</span><input id="searchInput" placeholder="Searchی مخاطب" autocomplete="off"></label>
+<div class="contact-list" id="contactList"><div class="empty-contacts"><span>✉</span><b>هنوز گفت‌وگویی ندارید</b><small>با شروع یک گفت‌وگو، Contacts You اینجا نمایش داده می‌شوند.</small></div></div>
+<div class="sidebar-footer"><span class="online-dot"></span> ارتباطات خصوصی You در یک جا</div></aside>
 <section class="chat-panel">
-<div class="welcome-state" id="welcomeState"><div class="welcome-logo">A</div><p class="eyebrow">فضای ارتباطی AZi</p><h2>به پیام‌رسان AZi خوش آمدید</h2><p>اینجا گفت‌وگوهای شما، تماس‌های صوتی و تصویری و فایل‌های خصوصی در یک فضای یکپارچه گرد هم می‌آیند. برای ادامه، یکی از مخاطبین ارتباط‌گرفتهٔ خود را انتخاب کنید.</p><div class="welcome-signature"><span></span> ارتباط امن و ساده در AZi</div></div>
-<div class="conversation hidden" id="conversation"><div class="chat-head"><div class="contact-avatar" id="chatAvatar">A</div><div class="chat-person"><b id="chatName">گفت‌وگوی تازه</b><small id="chatStatus">آمادهٔ شروع</small></div><div class="call-actions"><button class="icon-btn" id="audioCallBtn" title="تماس صوتی" aria-label="تماس صوتی">☎</button><button class="icon-btn" id="videoCallBtn" title="تماس تصویری" aria-label="تماس تصویری">▣</button><button class="icon-btn" id="detailsBtn" title="جزئیات" aria-label="جزئیات">⋯</button></div></div>
+<div class="welcome-state" id="welcomeState"><div class="welcome-logo">A</div><p class="eyebrow">فضای ارتباطی AZi</p><h2>به AZi Messenger خوش آمدید</h2><p>اینجا گفت‌وگوهای You، تماس‌های صوتی و Videoی و فایل‌های خصوصی در یک فضای یکپارچه گرد هم می‌آیند. برای ادامه، یکی از Contacts ارتباط‌گرفتهٔ خود را انتخاب کنید.</p><div class="welcome-signature"><span></span> ارتباط امن و ساده در AZi</div></div>
+<div class="conversation hidden" id="conversation"><div class="chat-head"><div class="contact-avatar" id="chatAvatar">A</div><div class="chat-person"><b id="chatName">گفت‌وگوی تازه</b><small id="chatStatus">آمادهٔ شروع</small></div><div class="call-actions"><button class="icon-btn" id="audioCallBtn" title="Audio call" aria-label="Audio call">☎</button><button class="icon-btn" id="videoCallBtn" title="Video call" aria-label="Video call">▣</button><button class="icon-btn" id="detailsBtn" title="جزئیات" aria-label="جزئیات">⋯</button></div></div>
 <div class="messages-area" id="messagesArea"><div class="date-pill">امروز</div><div class="notice">پیام‌ها و پیوست‌ها از طریق فضای خصوصی و دسترسی اعضای گفت‌وگو همگام‌سازی می‌شوند.</div></div>
 <div class="attachment-preview hidden" id="attachmentPreview"></div>
-<div class="composer"><div class="composer-tools"><button class="tool-btn" id="fileBtn" title="ارسال سند و فایل" aria-label="ارسال سند و فایل">＋</button><input id="fileInput" type="file" hidden><button class="tool-btn" id="imageBtn" title="ارسال عکس و ویدئو" aria-label="ارسال عکس و ویدئو">▧</button><button class="tool-btn" id="locationBtn" title="اشتراک موقعیت" aria-label="اشتراک موقعیت">⌖</button></div><textarea id="messageInput" rows="1" placeholder="پیام خود را بنویسید..." aria-label="متن پیام"></textarea><button class="send-btn" id="sendBtn" aria-label="آماده‌سازی پیام" title="آماده‌سازی پیام">➤</button><button class="tool-btn mic-btn" id="recordBtn" title="ضبط پیام صوتی" aria-label="ضبط پیام صوتی">🎙</button></div><div class="composer-hint" id="composerHint">Enter برای ارسال پیام · Shift + Enter برای خط تازه</div></div>
+<div class="composer"><div class="composer-tools"><button class="tool-btn" id="fileBtn" title="Send سند و فایل" aria-label="Send سند و فایل">＋</button><input id="fileInput" type="file" hidden><button class="tool-btn" id="imageBtn" title="Send عکس و ویدئو" aria-label="Send عکس و ویدئو">▧</button><button class="tool-btn" id="locationBtn" title="Share موقعیت" aria-label="Share موقعیت">⌖</button></div><textarea id="messageInput" rows="1" placeholder="پیام خود را بنویسید..." aria-label="متن پیام"></textarea><button class="send-btn" id="sendBtn" aria-label="آماده‌سازی پیام" title="آماده‌سازی پیام">➤</button><button class="tool-btn mic-btn" id="recordBtn" title="Record voice message" aria-label="Record voice message">🎙</button></div><div class="composer-hint" id="composerHint">Enter برای Send پیام · Shift + Enter برای خط تازه</div></div>
 </section></main></div>
-<div class="modal-backdrop hidden" id="modalBackdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button class="modal-close" id="modalClose" aria-label="بستن">×</button><p class="eyebrow">AZi Messenger</p><h2 id="modalTitle">شروع گفت‌وگو</h2><p id="modalText">برای شروع، نام یا شناسهٔ مخاطب را وارد کنید.</p><input id="newContactName" placeholder="نام نمایشی یا نام کاربری مخاطب"><div id="contactResults" class="contact-results" aria-live="polite"></div><div class="modal-actions"><button class="secondary-btn" id="cancelModal">انصراف</button><button class="primary-btn" id="createChatBtn">ادامه</button></div></section></div>
-<section class="call-overlay" id="callOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="callTitle"><div class="call-card"><header><b id="callTitle">تماس AZi</b><button type="button" id="callClose" aria-label="بستن تماس">×</button></header><p id="callStatus" role="status">آمادهٔ تماس</p><div class="call-stage" id="callRemoteStage"></div><div class="call-controls"><button class="secondary-btn" id="callAccept" hidden>پذیرفتن تماس</button><button class="secondary-btn" id="callEnableAudio">فعال‌سازی صدا</button><button class="secondary-btn" id="callMute">بی‌صدا</button><button class="secondary-btn" id="callCamera" hidden>دوربین خاموش</button><button class="primary-btn" id="callEnd">قطع تماس</button></div><small>برای تماس، دسترسی میکروفون و در تماس تصویری دوربین را اجازه دهید.</small></div></section><div class="toast" id="toast" role="status" aria-live="polite"></div><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script><script src="./app.js"></script>
+<div class="modal-backdrop hidden" id="modalBackdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button class="modal-close" id="modalClose" aria-label="بستن">×</button><p class="eyebrow">AZi Messenger</p><h2 id="modalTitle">شروع گفت‌وگو</h2><p id="modalText">برای شروع، نام یا شناسهٔ مخاطب را وارد کنید.</p><input id="newContactName" placeholder="Display name یا نام Userی مخاطب"><div id="contactResults" class="contact-results" aria-live="polite"></div><div class="modal-actions"><button class="secondary-btn" id="cancelModal">انصراف</button><button class="primary-btn" id="createChatBtn">ادامه</button></div></section></div>
+<section class="call-overlay" id="callOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="callTitle"><div class="call-card"><header><b id="callTitle">AZi Call</b><button type="button" id="callClose" aria-label="بستن تماس">×</button></header><p id="callStatus" role="status">آمادهٔ تماس</p><div class="call-stage" id="callRemoteStage"></div><div class="call-controls"><button class="secondary-btn" id="callAccept" hidden>Accept call</button><button class="secondary-btn" id="callEnableAudio">فعال‌سازی audio</button><button class="secondary-btn" id="callMute">بی‌audio</button><button class="secondary-btn" id="callCamera" hidden>دوربین خاموش</button><button class="primary-btn" id="callEnd">Disconnected تماس</button></div><small>برای تماس، دسترسی میکروفون و در Video call دوربین را اجازه دهید.</small></div></section><div class="toast" id="toast" role="status" aria-live="polite"></div><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script><script src="./app.js"></script>
 </body></html>
