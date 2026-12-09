@@ -205,3 +205,16 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .map-marker,.map-control,.leaflet-control,.mapboxgl-ctrl{
  accent-color:var(--accent)
 }
+
+
+/* WebRTC audio/video call surface */
+.call-stage{position:relative;min-height:220px;display:grid;place-items:center;overflow:hidden;border-radius:16px;background:#080d14}
+.call-video{display:block;max-width:100%;max-height:min(58vh,520px);width:100%;height:100%;object-fit:contain;background:#080d14;border-radius:14px}
+.call-video.remote{min-height:220px}
+.call-video.local{position:absolute;right:12px;bottom:12px;width:clamp(92px,24%,180px);height:auto;aspect-ratio:3/4;z-index:2;border:2px solid var(--accent);box-shadow:0 6px 24px #0008}
+.call-audio{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.call-overlay[hidden]{display:none!important}
+.call-overlay{z-index:1200}
+.call-card{width:min(680px,calc(100vw - 28px));max-height:90vh;overflow:auto}
+.call-controls{display:flex;flex-wrap:wrap;justify-content:center;gap:9px}
+@media(max-width:600px){.call-stage{min-height:190px}.call-video.remote{min-height:190px}.call-card{padding:15px}}
