@@ -269,7 +269,7 @@ async function loadFeed(){
   let profiles={};if(ids.length){const {data:ps,error:pe}=await db.from('azi_app_profiles').select('id,display_name,avatar_url').in('id',ids);if(pe)throw pe;(ps||[]).forEach(p=>profiles[p.id]=p)}
   const postIds=posts.map(p=>p.id);let likes={},comments={},commentAuthors={};
   if(postIds.length){
-   const [lr,cr]=await Promise.all([db.from('azi_app_post_likes').select('post_id,user_id').in('post_id',postIds),db.from('azi_app_comments').select('id,post_id,author_id,body,created_at').in('post_id',postIds).order('created_at',{ascending:true})]);
+   const [lr,cr]=await Promise.all([db.from('azi_app_post_likes').select('post_id,user_id').in('post_id',postIds),db.from('azi_app_comments').select('id,post_id,author_id,body,audio_url,audio_mime_type,created_at').in('post_id',postIds).order('created_at',{ascending:true})]);
    if(lr.error)throw lr.error;if(cr.error)throw cr.error;
    (lr.data||[]).forEach(x=>{(likes[x.post_id]??=[]).push(x.user_id)});
    (cr.data||[]).forEach(x=>{(comments[x.post_id]??=[]).push(x)});
@@ -288,9 +288,16 @@ async function loadNotifications(){
  const actorIds=[...new Set(notifications.map(n=>n.actor_id).filter(Boolean))];
  let names={};
  if(actorIds.length){const {data:people,error:peopleError}=await db.from('azi_app_profiles').select('id,display_name').in('id',actorIds);if(!peopleError)(people||[]).forEach(p=>names[p.id]=p.display_name||'کاربر AZi')}
- $('notificationsList').innerHTML=notifications.length?notifications.map(n=>'<div class="notification-item '+(!n.read_at?'unread':'')+'"><div class="notification-copy"><b>'+esc(n.title||'اعلان AZi')+'</b><div>'+esc(n.body||names[n.actor_id]||'فعالیت جدید در AZi')+'</div><time>'+new Date(n.created_at).toLocaleString('fa-IR')+'</time></div>'+(!n.read_at?'<span class="badge-dot" aria-label="Unread">●</span>':'')+'</div>').join(''):'<div class="empty">هنوز اعلانی دریافت نکرده‌اید.</div>';
+ $('notificationsList').innerHTML=notifications.length?notifications.map(n=>'<button type="button" class="notification-item '+(!n.read_at?'unread':'')+'" data-notification="'+esc(n.id)+'" style="width:100%;text-align:start;color:inherit"><div class="notification-copy"><b>'+esc(n.title||'اعلان AZi')+'</b><div>'+esc(n.body||names[n.actor_id]||'فعالیت جدید در AZi')+'</div><time>'+new Date(n.created_at).toLocaleString('fa-IR')+'</time></div>'+(!n.read_at?'<span class="badge-dot">●</span>':'')+'</button>').join(''):'<div class="empty">هنوز اعلانی دریافت نکرده‌اید.</div>';
  updateNotificationBadge();
 }
+$('notificationsList').onclick=async event=>{
+ const item=event.target.closest('[data-notification]');if(!item||!user)return;
+ const n=notifications.find(x=>x.id===item.dataset.notification);if(!n)return;
+ if(!n.read_at){const {error}=await db.from('azi_notifications').update({read_at:new Date().toISOString()}).eq('id',n.id).eq('user_id',user.id);if(error){toast(error.message);return}n.read_at=new Date().toISOString();updateNotificationBadge()}
+ await loadNotifications();
+ if(n.entity_id){filter='all';document.querySelectorAll('.nav[data-filter]').forEach(x=>x.classList.toggle('active',x.dataset.filter==='all'));render();setTimeout(()=>{const target=document.querySelector('[data-post-id="'+n.entity_id+'"]');if(target)target.scrollIntoView({block:'center'});else toast('اعلان خوانده شد')},80)}
+};
 function updateNotificationBadge(){const count=notifications.filter(n=>!n.read_at).length;const badge=$('notificationBadge');badge.textContent=count>99?'99+':String(count);badge.classList.toggle('hidden',count===0)}
 async function markNotificationsRead(){
  if(!user)return;
@@ -382,7 +389,7 @@ function render(){
  const list=posts.filter(p=>(filter==='all'||(filter==='following'&&followingIds.has(p.author_id))||(filter==='photos'&&p.image_url)||(filter==='saved'&&saved.has(p.id))||(filter==='profile'&&user&&p.author_id===user.id))&&(!q||(p.body+' '+p.author).toLocaleLowerCase().includes(q)));
  $('feed').innerHTML=list.length?list.map(p=>{
   const liked=!!user&&p.likes.includes(user.id),own=!!user&&p.author_id===user.id;
-  return '<article class="post"><div class="posthead"><div class="avatar small">'+(p.avatar_url?'<img src="'+esc(p.avatar_url)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%">':esc((p.author[0]||'A').toUpperCase()))+'</div><div class="meta"><b>'+esc(p.author)+'</b><div class="muted">'+new Date(p.created_at).toLocaleString('fa-IR')+'</div></div><button class="follow-btn" onclick="toggleFollow(\''+p.author_id+'\')" '+(!user||own?'disabled':'')+'>'+(followingIds.has(p.author_id)?'دنبال می‌کنید':'دنبال‌کردن')+'</button><button class="message-btn" onclick="openChat(\''+p.author_id+'\')" '+(!user||own?'disabled':'')+' title="پیام خصوصی">پیام</button><button class="post-menu" title="گزینه‌ها" onclick="deletePost(\''+p.id+'\')" '+(!own?'disabled style="opacity:.25"':'')+'>⋯</button><button class="action" onclick="savePost(\''+p.id+'\')" title="ذخیره">'+(saved.has(p.id)?'★':'☆')+'</button></div>'+(p.body?'<div class="posttext">'+esc(p.body)+'</div>':'')+(p.image_url?'<img src="'+esc(p.image_url)+'" alt="تصویر پست" loading="lazy">':'')+'<div class="post-actions"><button class="action '+(liked?'liked':'')+'" onclick="toggleLike(\''+p.id+'\')">♡ پسندیدن · '+p.likes.length+'</button><button class="action" onclick="toggleComments(\''+p.id+'\')">▤ نظرها · '+p.comments.length+'</button><button class="action" onclick="sharePost(\''+p.id+'\')">↗ اشتراک</button><button class="action" onclick="openReport(\''+p.id+'\')" '+(!user?'disabled':'')+'>⚑ Report</button></div><div class="commentbox" id="c'+p.id+'"><div>'+p.comments.map(c=>'<div class="comment"><b>'+esc(c.author_id===user?.id?'شما':(c.author||'User'))+':</b> '+esc(c.body)+'</div>').join('')+'</div><div style="display:flex;gap:7px;margin-top:9px"><input id="input'+p.id+'" placeholder="نظر خود را بنویسید…" '+(!user?'disabled':'')+'><button class="primary" onclick="addComment(\''+p.id+'\')" '+(!user?'disabled':'')+'>ارسال</button></div></div></article>'
+  return '<article class="post" data-post-id="'+p.id+'"><div class="posthead"><div class="avatar small">'+(p.avatar_url?'<img src="'+esc(p.avatar_url)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%">':esc((p.author[0]||'A').toUpperCase()))+'</div><div class="meta"><b>'+esc(guestMode?'AZi Creator':p.author)+'</b><div class="muted">'+new Date(p.created_at).toLocaleString('fa-IR')+'</div></div><button class="follow-btn" onclick="toggleFollow(\''+p.author_id+'\')" '+(!user||own?'disabled':'')+'>'+(followingIds.has(p.author_id)?'دنبال می‌کنید':'دنبال‌کردن')+'</button><button class="message-btn" onclick="openChat(\''+p.author_id+'\')" '+(!user||own?'disabled':'')+' title="پیام خصوصی">پیام</button><button class="post-menu" title="گزینه‌ها" onclick="deletePost(\''+p.id+'\')" '+(!own?'disabled style="opacity:.25"':'')+'>⋯</button><button class="action" onclick="savePost(\''+p.id+'\')" title="ذخیره">'+(saved.has(p.id)?'★':'☆')+'</button></div>'+(p.body?'<div class="posttext">'+esc(p.body)+'</div>':'')+(p.image_url?'<img src="'+esc(p.image_url)+'" alt="تصویر پست" loading="lazy">':'')+'<div class="post-actions"><button class="action '+(liked?'liked':'')+'" onclick="toggleLike(\''+p.id+'\')">♡ پسندیدن · '+p.likes.length+'</button><button class="action" onclick="toggleComments(\''+p.id+'\')">▤ نظرها · '+p.comments.length+'</button><button class="action" onclick="sharePost(\''+p.id+'\')">↗ اشتراک</button><button class="action" onclick="openReport(\''+p.id+'\')" '+(!user?'disabled':'')+'>⚑ Report</button></div><div class="commentbox" id="c'+p.id+'"><div>'+p.comments.map(c=>'<div class="comment"><b>'+esc(guestMode?'عضو AZi':(c.author_id===user?.id?'شما':(c.author||'User')))+':</b> '+esc(c.body)+(c.audio_url?'<audio controls preload="none" src="'+esc(c.audio_url)+'"></audio>':'')+'</div>').join('')+'</div><div style="display:flex;gap:7px;margin-top:9px"><input id="input'+p.id+'" placeholder="نظر خود را بنویسید…" '+(!user?'disabled':'')+'><button class="primary" onclick="addComment(\''+p.id+'\')" '+(!user?'disabled':'')+'>ارسال</button></div></div></article>'
  }).join(''):'<div class="panel empty">'+(filter==='profile'&&!user?'Sign in to view your posts.':(filter==='following'?'You are not following anyone yet, or they have not posted.':'There are no posts to display yet.'))+'</div>';
 }
 window.openChat=async id=>{if(!user){toast('Sign in to send a message');return}if(id===user.id)return;activeChatId=id;$('startAudioCall').disabled=false;$('startVideoCall').disabled=false;filter='messages';document.querySelectorAll('.nav[data-filter]').forEach(x=>x.classList.toggle('active',x.dataset.filter==='messages'));render();await loadMessages();$('messageInput').focus()};
@@ -402,7 +409,7 @@ function renderContacts(){
 window.contactMessage=id=>openChat(id);
 window.contactCall=(id,type)=>{if(!user){toast('Sign in to make a call');return}if(activeCall){toast('You already have an active call');return}activeChatId=id;startCall(type)};
 async function loadMessages(){if(!user)return;const {data,error}=await db.from('azi_app_messages').select('id,sender_id,recipient_id,body,media_path,media_mime,media_name,media_size,created_at,read_at').or('sender_id.eq.'+user.id+',recipient_id.eq.'+user.id).order('created_at',{ascending:true}).limit(300);if(error){$('messageThread').innerHTML='<div class="empty">'+esc(error.message)+'</div>';return}messageRows=data||[];const ids=[...new Set(messageRows.map(m=>m.sender_id===user.id?m.recipient_id:m.sender_id))];const {data:ps,error:pe}=ids.length?await db.from('azi_app_profiles').select('id,display_name').in('id',ids):{data:[],error:null};if(pe){toast(pe.message);return}const names={};(ps||[]).forEach(p=>names[p.id]=p.display_name||'AZi User');$('messagePeople').innerHTML=ids.map(id=>'<button class="subbtn" onclick="openChat(\''+id+'\')">'+esc(names[id]||'AZi User')+(id===activeChatId?' · فعال':'')+'</button>').join('')||'<span class="muted">هنوز گفتگویی ندارید.</span>';if(activeChatId){const person=names[activeChatId]||'AZi User';$('chatStatus').textContent='گفتگو با '+person;const thread=messageRows.filter(m=>(m.sender_id===user.id&&m.recipient_id===activeChatId)||(m.sender_id===activeChatId&&m.recipient_id===user.id));for(const m of thread){m.signed_url=null;if(m.media_path){const {data:su,error:se}=await db.storage.from(PRIVATE_BUCKET).createSignedUrl(m.media_path,900);if(!se)m.signed_url=su?.signedUrl||null;else console.warn('Private media URL:',se.message)}}$('messageThread').innerHTML=thread.length?thread.map(m=>{let media='';if(m.media_path&&m.signed_url){if((m.media_mime||'').startsWith('image/'))media='<a href="'+esc(m.signed_url)+'" target="_blank" rel="noopener"><img src="'+esc(m.signed_url)+'" alt="تصویر ارسالی" style="display:block;max-width:100%;max-height:240px;border-radius:10px;margin:5px 0"></a>';else if((m.media_mime||'').startsWith('audio/'))media='<audio controls preload="none" src="'+esc(m.signed_url)+'" style="display:block;max-width:100%;width:250px;margin:6px 0"></audio>';else media='<a href="'+esc(m.signed_url)+'" target="_blank" rel="noopener" download="'+esc(m.media_name||'file')+'">📎 '+esc(m.media_name||'فایل پیوست')+'</a>'}else if(m.media_path)media='<div class="muted">پیوست فعلاً قابل دریافت نیست.</div>';return '<div class="message-bubble '+(m.sender_id===user.id?'message-mine':'message-theirs')+'">'+(m.body?'<div>'+esc(m.body)+'</div>':'')+media+'<div class="muted">'+new Date(m.created_at).toLocaleString('fa-IR')+(m.sender_id===user.id?(m.read_at?' · دیده‌شده':' · ارسال‌شده'):'')+'</div></div>'}).join(''):'<div class="empty">هنوز پیامی ردوبدل نشده است. گفتگو را آغاز کنید.</div>';const unread=thread.filter(m=>m.sender_id===activeChatId&&m.recipient_id===user.id&&!m.read_at);if(unread.length){await db.from('azi_app_messages').update({read_at:new Date().toISOString()}).in('id',unread.map(m=>m.id));}}else{$('chatStatus').textContent='گفتگوی امن';$('messageThread').innerHTML='<div class="empty">برای شروع، از کنار پست یک کاربر گزینهٔ پیام را انتخاب کنید.</div>'}}
-async function sendPrivateMessage(){if(!user||!activeChatId)return;const body=$('messageInput').value.trim();if(!body)return;const {error}=await db.from('azi_app_messages').insert({sender_id:user.id,recipient_id:activeChatId,body});if(error){toast(error.message);return}$('messageInput').value='';await loadMessages()}
+async function sendPrivateMessage(){if(!user||!activeChatId)return;const body=$('messageInput').value.trim();if(!body){toast('متن بنویسید یا نظر صوتی ضبط کنید');return}const {error}=await db.from('azi_app_messages').insert({sender_id:user.id,recipient_id:activeChatId,body});if(error){toast(error.message);return}$('messageInput').value='';await loadMessages()}
 function safeFileName(name){return (name||'attachment').normalize('NFKC').replace(/[^a-zA-Z0-9._-]/g,'_').slice(0,100)||'attachment'}
 async function sendChatMedia(file){if(!user||!activeChatId||!file)return;if(!PRIVATE_TYPES.has((file.type||'').split(';')[0])){toast('This file type is not supported');return}if(file.size<1||file.size>PRIVATE_MAX){toast('File size must be under 20 MB');return}const mime=(file.type||'').split(';')[0];const extByMime={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','application/pdf':'pdf','text/plain':'txt','audio/webm':'webm','audio/ogg':'ogg','audio/mp4':'m4a','audio/mpeg':'mp3'};const ext=extByMime[mime];if(!ext){toast('پسوند فایل پشتیبانی نمی‌شود');return}const path=user.id+'/'+activeChatId+'/'+crypto.randomUUID()+'.'+ext;const safeName=safeFileName(file.name||('voice-message.'+ext));$('sendMessage').disabled=true;$('attachMessage').disabled=true;$('recordVoice').disabled=true;try{const {error:upErr}=await db.storage.from(PRIVATE_BUCKET).upload(path,file,{contentType:mime,cacheControl:'0',upsert:false});if(upErr)throw upErr;const {error:msgErr}=await db.from('azi_app_messages').insert({sender_id:user.id,recipient_id:activeChatId,body:null,media_path:path,media_mime:mime,media_name:safeName,media_size:file.size});if(msgErr){await db.storage.from(PRIVATE_BUCKET).remove([path]);throw msgErr}await loadMessages();toast('فایل به شکل خصوصی ارسال شد')}catch(e){toast(e.message||'ارسال فایل ناموفق بود')}finally{$('sendMessage').disabled=false;$('attachMessage').disabled=false;$('recordVoice').disabled=false;$('messageFile').value=''}}
 $('attachMessage').onclick=()=>{if(!user||!activeChatId){toast('Open a conversation first');return}$('messageFile').click()};
@@ -491,11 +498,46 @@ function setupMessageRealtime(){
  messageChannel=db.channel('azi-private-'+user.id).on('postgres_changes',{event:'*',schema:'public',table:'azi_app_messages'},()=>{if(user&&filter==='messages')loadMessages()}).subscribe()
 }
 window.toggleFollow=async id=>{if(!user){toast('Sign in to follow users');return}if(id===user.id)return;const already=followingIds.has(id);const result=already?await db.from('azi_app_follows').delete().eq('follower_id',user.id).eq('following_id',id):await db.from('azi_app_follows').insert({follower_id:user.id,following_id:id});if(result.error){toast(result.error.message);return}await loadFeed();toast(already?'دنبال‌کردن لغو شد':'کاربر دنبال شد')};
+const likePending=new Set();
 window.toggleLike=async id=>{
- if(!user){toast('Sign in to like posts');return}const p=posts.find(x=>x.id===id);if(!p)return;
- const has=p.likes.includes(user.id);
- const result=has?await db.from('azi_app_post_likes').delete().eq('post_id',id).eq('user_id',user.id):await db.from('azi_app_post_likes').insert({post_id:id,user_id:user.id});
- if(result.error){toast(result.error.message);return}await loadFeed();
+ if(!user){toast('برای پسندیدن وارد حساب شوید');return}
+ const p=posts.find(x=>x.id===id);if(!p||likePending.has(id))return;
+ likePending.add(id);const had=p.likes.includes(user.id);
+ if(had)p.likes=p.likes.filter(x=>x!==user.id);else p.likes.push(user.id);
+ const button=document.querySelector('[data-like="'+id+'"]');
+ if(button){button.classList.toggle('liked',!had);button.textContent='♡ پسندیدن · '+p.likes.length}
+ const result=had?await db.from('azi_app_post_likes').delete().eq('post_id',id).eq('user_id',user.id):await db.from('azi_app_post_likes').insert({post_id:id,user_id:user.id});
+ likePending.delete(id);
+ if(result.error){if(had)p.likes.push(user.id);else p.likes=p.likes.filter(x=>x!==user.id);render();toast(result.error.message)}
+};
+window.recordVoiceComment=async id=>{
+ if(!user){toast('برای نظر صوتی وارد حساب شوید');return}
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){toast('ضبط صدا در این مرورگر پشتیبانی نمی‌شود');return}
+ const button=$('voice'+id);
+ if(voiceRecorder?.state==='recording'){voiceRecorder.stop();return}
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  const mime=['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4'].find(x=>MediaRecorder.isTypeSupported(x))||'';
+  const recorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined),chunks=[];voiceRecorder=recorder;
+  button.classList.add('recording');button.textContent='■';
+  recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data)};
+  recorder.onstop=async()=>{
+   button.classList.remove('recording');button.textContent='🎙';stream.getTracks().forEach(t=>t.stop());
+   if(!chunks.length)return;
+   try{
+    const blob=new Blob(chunks,{type:recorder.mimeType||'audio/webm'});
+    if(blob.size>8*1024*1024)throw new Error('صدای ضبط‌شده بیش از ۸ مگابایت است');
+    const ext=blob.type.includes('ogg')?'ogg':blob.type.includes('mp4')?'m4a':'webm';
+    const path=user.id+'/voice/'+crypto.randomUUID()+'.'+ext;
+    const {error:uploadError}=await db.storage.from(BUCKET).upload(path,blob,{contentType:blob.type,upsert:false});if(uploadError)throw uploadError;
+    const audio_url=db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+    const {error}=await db.from('azi_app_comments').insert({post_id:id,author_id:user.id,body:'',audio_url,audio_mime_type:blob.type});if(error)throw error;
+    await loadFeed();const box=$('c'+id);if(box)box.style.display='block';toast('نظر صوتی ثبت شد');
+   }catch(e){toast(e.message||'ثبت نظر صوتی ناموفق بود')}
+  };
+  recorder.start();toast('در حال ضبط؛ برای پایان دوباره روی آیکون بزنید');
+  setTimeout(()=>{if(recorder.state==='recording')recorder.stop()},60000);
+ }catch(e){toast('دسترسی میکروفون داده نشد: '+(e.message||e))}
 };
 window.addComment=async id=>{
  if(!user){toast('Sign in to comment');return}const input=$('input'+id),body=input?.value.trim();if(!body)return;
