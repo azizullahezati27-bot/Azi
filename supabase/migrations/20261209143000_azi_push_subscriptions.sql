@@ -13,6 +13,7 @@ create index if not exists azi_push_subscriptions_user_id_idx
 alter table public.azi_push_subscriptions enable row level security;
 revoke all on public.azi_push_subscriptions from anon, public;
 grant select, insert, update, delete on public.azi_push_subscriptions to authenticated;
+drop policy if exists "Users manage their own AZi push subscriptions" on public.azi_push_subscriptions;
 create policy "Users manage their own AZi push subscriptions"
 on public.azi_push_subscriptions
 for all to authenticated
