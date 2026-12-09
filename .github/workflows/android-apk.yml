@@ -8,6 +8,9 @@ on:
       - "package-lock.json"
       - "capacitor.config.json"
       - "index.html"
+      - "calls.js"
+      - "messenger/**"
+      - "supabase/functions/azi-webrtc-ice/**"
       - "www/**"
       - ".github/workflows/android-apk.yml"
   push:
@@ -55,6 +58,9 @@ jobs:
           Path('/tmp/azi-main-inline.js').write_text(scripts[0])
           PY
           node --check /tmp/azi-main-inline.js
+          node --check calls.js
+          node --check messenger/app.js
+          node --check messenger/calls.js
 
       - name: Ensure Capacitor web directory exists
         run: mkdir -p www && test -f www/index.html
@@ -62,7 +68,7 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
-      - name: Enable Android microphone and camera for LiveKit WebRTC
+      - name: Enable Android microphone and camera for WebRTC audio/video calling
         run: |
           python3 - <<'PY'
           from pathlib import Path
