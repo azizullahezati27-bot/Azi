@@ -17,7 +17,6 @@ on:
       - "capacitor.config.json"
       - "index.html"
       - "www/**"
-      - "messenger/**"
       - ".github/workflows/android-apk.yml"
 
 permissions:
