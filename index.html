@@ -568,7 +568,21 @@ function applyAccent(accent,accent2){document.body.style.setProperty('--accent',
 $('themePickerToggle').onclick=()=>{const options=$('themePickerOptions');options.hidden=!options.hidden};
 document.querySelectorAll('.theme-swatch').forEach(button=>button.onclick=()=>{applyAccent(button.dataset.accent,button.dataset.accent2);localStorage.setItem('azi_accent',button.dataset.accent);localStorage.setItem('azi_accent2',button.dataset.accent2);$('themePickerOptions').hidden=true});
 const savedAccent=localStorage.getItem('azi_accent'),savedAccent2=localStorage.getItem('azi_accent2');if(savedAccent&&savedAccent2)applyAccent(savedAccent,savedAccent2);
-$('theme').onclick=()=>{document.body.classList.toggle('dark');localStorage.setItem('azi_dark',document.body.classList.contains('dark'))};if(localStorage.getItem('azi_dark')==='true')document.body.classList.add('dark');
+const themeButton=$('theme');
+function setAziTheme(isDark,persist=true){
+ document.body.classList.toggle('dark',Boolean(isDark));
+ if(themeButton){
+  themeButton.setAttribute('aria-pressed',String(Boolean(isDark)));
+  themeButton.setAttribute('title',isDark?'Switch to light mode':'Switch to dark mode');
+  themeButton.setAttribute('aria-label',isDark?'Switch to light mode':'Switch to dark mode');
+  themeButton.textContent=isDark?'☀':'☾';
+ }
+ if(persist){try{localStorage.setItem('azi_dark',isDark?'true':'false')}catch(error){console.warn('AZi theme preference could not be saved:',error)}}
+}
+let savedDark=false;
+try{savedDark=localStorage.getItem('azi_dark')==='true'}catch(error){console.warn('AZi theme preference could not be read:',error)}
+setAziTheme(savedDark,false);
+if(themeButton)themeButton.addEventListener('click',()=>setAziTheme(!document.body.classList.contains('dark')));
 
 async function start(){
  registerPushWorker().then(()=>refreshPushStatus()).catch(error=>console.warn('AZi service worker:',error));
