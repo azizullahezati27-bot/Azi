@@ -207,6 +207,9 @@ html{scroll-behavior:auto!important}*,*::before,*::after{scroll-behavior:auto!im
 .left #themePicker{width:100%}
 .post-actions{justify-content:stretch}
 #profileEmail{font-size:11px}
+</style><style id="azi-menu-search-final">
+.left>#theme{width:38px;height:38px;margin:12px 0 0 auto;display:grid;place-items:center;border-radius:11px}
+.top .search{height:38px!important;max-width:360px;border-radius:9px!important;padding:8px 12px!important}
 </style></head>
 <body>
 <div id="entryGate"><div id="entryCard">
@@ -551,7 +554,7 @@ async function loadContacts(){
 function renderContacts(){
  const q=($('contactsSearch')?.value||'').trim().toLocaleLowerCase();
  const list=contactProfiles.filter(p=>(p.display_name||'AZi User').toLocaleLowerCase().includes(q)||(p.bio||'').toLocaleLowerCase().includes(q));
- $('contactsList').innerHTML=list.length?'<div style="display:grid;gap:9px">'+list.map(p=>'<button type="button" class="contact-profile-card" data-contact-profile="'+p.id+'"><span class="avatar">'+(p.avatar_url?'<img src="'+esc(p.avatar_url)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%">':esc((p.display_name||'A')[0].toUpperCase()))+'</span><b>'+esc([p.display_name,p.surname].filter(Boolean).join(' ')||'AZi User')+'</b><small>'+esc(p.is_private?'Private profile':(p.bio||'AZi member'))+'</small></button>').join(''):'<div class="empty">مخاطبی با این نام پیدا نشد.</div>';
+ $('contactsList').innerHTML=list.length?list.map(p=>'<button type="button" class="contact-profile-card" data-contact-profile="'+p.id+'"><span class="avatar">'+(p.avatar_url?'<img src="'+esc(p.avatar_url)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%">':esc((p.display_name||'A')[0].toUpperCase()))+'</span><b>'+esc([p.display_name,p.surname].filter(Boolean).join(' ')||'AZi User')+'</b></button>').join(''):'<div class="empty">مخاطبی با این نام پیدا نشد.</div>';
 }
 window.contactMessage=id=>openChat(id);
 window.contactCall=(id,type)=>{if(!user){toast('Sign in to make a call');return}if(activeCall){toast('You already have an active call');return}activeChatId=id;startCall(type)};
@@ -690,7 +693,7 @@ $('editProfile')?.addEventListener('click',e=>{e.stopImmediatePropagation();open
 $('profileAvatar')?.addEventListener('click',()=>{const src=$('profileAvatar').querySelector('img')?.src;if(src){$('largeProfilePhoto').src=src;$('profilePhotoViewer').classList.add('open')}});$('closeProfilePhoto').onclick=()=>$('profilePhotoViewer').classList.remove('open');$('profilePhotoViewer').onclick=e=>{if(e.target===$('profilePhotoViewer'))$('profilePhotoViewer').classList.remove('open')};
 $('contactsList')?.addEventListener('click',async e=>{const card=e.target.closest('[data-contact-profile]');if(!card)return;activeProfileId=card.dataset.contactProfile;const {data:{user}}=await db.auth.getUser();const {data:p,error}=await db.from('azi_app_profiles').select('id,display_name,surname,bio,avatar_url,cover_photo_url,is_private').eq('id',activeProfileId).maybeSingle();if(error||!p){alert('This profile is unavailable.');return}$('contactProfileName').textContent=[p.display_name,p.surname].filter(Boolean).join(' ');$('contactProfileBio').textContent=p.bio||'';$('contactProfileCover').style.backgroundImage=p.cover_photo_url?'url("'+p.cover_photo_url.replace(/["\\]/g,'')+'")':'linear-gradient(120deg,#dce6f0,#fff)';$('contactProfileHistory').textContent='Loading message history…';$('contactProfileViewer').classList.add('open');if(user){const {data}=await db.from('azi_app_messages').select('sender_id,body,created_at').or('and(sender_id.eq.'+user.id+',recipient_id.eq.'+p.id+'),and(sender_id.eq.'+p.id+',recipient_id.eq.'+user.id+')').order('created_at',{ascending:false}).limit(6);$('contactProfileHistory').innerHTML=data?.length?'<b>Recent messages</b>'+data.reverse().map(m=>'<p>'+esc(m.sender_id===user.id?'You: ':'Them: ')+esc(m.body||'Attachment')+'</p>').join(''):'No previous messages.'}});
 $('closeContactProfile').onclick=()=>$('contactProfileViewer').classList.remove('open');$('contactProfileMessage').onclick=()=>{if(!activeProfileId)return;$('contactProfileViewer').classList.remove('open');window.openChat?.(activeProfileId)};
-document.querySelector('.left')?.appendChild($('themePicker'));
+document.querySelector('.left')?.appendChild($('themePicker'));document.querySelector('.left')?.appendChild($('theme'));
 window.addEventListener('DOMContentLoaded',()=>{});setTimeout(async()=>{try{const {data:{user}}=await db.auth.getUser();if(!user)return;const {data:p,error}=await db.from('azi_app_profiles').select('*').eq('id',user.id).maybeSingle();if(error)throw error;window.__AZI_PROFILE=p||{};if(!p?.display_name||!p?.surname||!p?.birthday||!p?.bio)openEditor()}catch(e){console.warn('AZi profile completeness check:',e.message)}},1800);
 })();
 </script></body></html>
