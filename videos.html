@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1018"><title>AZi Videos</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1018;--panel:#121b27;--soft:#1a2736;--text:#f2f4f7;--muted:#9aa8b8;--line:#263547;--gold:#d9bd83;--danger:#e17b83}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0,#26384b 0,transparent 38%),var(--bg);color:var(--text);font:15px Inter,system-ui,Arial,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px max(16px,calc((100% - 1050px)/2));background:#101925ed;backdrop-filter:blur(16px);border-bottom:1px solid #ffffff14}
+.brand{font-size:25px;font-weight:850;letter-spacing:2px}.brand span{color:var(--gold)}a{color:var(--gold);text-decoration:none}.wrap{max-width:1050px;margin:26px auto;padding:0 16px}.intro{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:20px;flex-wrap:wrap}.intro p{color:var(--muted);margin:6px 0}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:18px}.card{background:linear-gradient(155deg,#172332,#111a26);border:1px solid var(--line);border-radius:18px;padding:13px;box-shadow:0 16px 40px #02060c55;min-width:0}.card video{display:block;width:100%;max-height:520px;aspect-ratio:9/14;object-fit:contain;background:#05090e;border-radius:12px}.meta{display:flex;justify-content:space-between;gap:10px;align-items:center;margin:12px 2px 6px}.title{font-weight:750;overflow-wrap:anywhere}.date,.desc,.status{color:var(--muted);font-size:12px;line-height:1.7}.desc{font-size:14px;margin:8px 2px;white-space:pre-wrap;overflow-wrap:anywhere}.actions{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding-top:10px;margin-top:10px;gap:8px}.btn{border:1px solid var(--line);background:var(--soft);color:var(--text);padding:9px 13px;border-radius:10px;cursor:pointer}.btn.primary{background:linear-gradient(120deg,#e0c58e,#b8945b);color:#17202a;border:0;font-weight:750}.btn:disabled{opacity:.5;cursor:not-allowed}.empty{padding:42px 18px;text-align:center;border:1px dashed var(--line);border-radius:16px;color:var(--muted);line-height:1.9}.dialog{display:none;position:fixed;inset:0;z-index:20;background:#050c12d9;align-items:center;justify-content:center;padding:16px}.dialog.open{display:flex}.box{width:min(440px,100%);padding:20px;background:var(--panel);border:1px solid var(--line);border-radius:18px}.box select,.box textarea{width:100%;padding:12px;margin:8px 0 14px;background:var(--soft);border:1px solid var(--line);border-radius:10px;color:var(--text)}.box textarea{min-height:90px;resize:vertical}.right{display:flex;justify-content:flex-end;gap:8px}.status{margin:12px 0}.hidden{display:none}
+@media(max-width:520px){header{padding:12px}.wrap{margin:18px auto;padding:0 11px}.card{border-radius:15px}.intro h1{font-size:24px}}
+</style>
+</head>
+<body>
+<header><a class="brand" href="./">AZ<span>i</span></a><div style="display:flex;gap:8px;align-items:center"><span id="account" class="status">Checking account…</span><a class="btn" href="./">Home</a></div></header>
+<main class="wrap"><section class="intro"><div><h1 style="margin:0">AZi Videos</h1><p>Discover public videos shared by the AZi community.</p></div><button id="refresh" class="btn">Refresh videos</button></section><div id="status" class="status" role="status">Loading public videos…</div><section id="videos" class="grid"></section></main>
+<section id="reportDialog" class="dialog" role="dialog" aria-modal="true" aria-labelledby="reportTitle"><div class="box"><h3 id="reportTitle" style="margin:0 0 8px">Report this video</h3><p class="status">Your report is private and sent to the AZi moderation team.</p><label for="reason">Reason</label><select id="reason"><option value="spam">Spam or misleading content</option><option value="harassment">Harassment or bullying</option><option value="hate">Hateful or abusive content</option><option value="violence">Violent or dangerous content</option><option value="sexual">Sexual or inappropriate content</option><option value="privacy">Privacy violation</option><option value="copyright">Copyright concern</option><option value="other">Other</option></select><label for="details">Additional details (optional)</label><textarea id="details" maxlength="1000" placeholder="Add context for the review team…"></textarea><div class="right"><button id="cancel" class="btn">Cancel</button><button id="submit" class="btn primary">Submit report</button></div></div></section>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(()=>{'use strict';
+const URL='https://vwapnekvffclveogeqkm.supabase.co',KEY='sb_publishable_lrsWM95rZcWpuq1hN7a_wQ_pcQIObTV',BUCKET='aziwish-user-videos';
+const db=window.supabase?.createClient(URL,KEY,{auth:{storageKey:'sb-vwapnekvffclveogeqkm-auth-token',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+const $=id=>document.getElementById(id);let user=null,reportId=null;
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function message(s){$('status').textContent=s}
+async function loadVideos(){
+ if(!db){message('AZi could not connect to Supabase. Check your internet connection.');return}
+ $('videos').innerHTML='';message('Loading public videos…');
+ try{
+  const {data,error}=await db.from('azi_user_videos').select('id,user_id,object_path,title,description,visibility,mime_type,created_at,views_count').eq('visibility','public').order('created_at',{ascending:false}).limit(60);
+  if(error)throw error;
+  if(!data?.length){message('No public videos yet. Be the first to publish a video from your AZi account.');return}
+  const ids=[...new Set(data.map(v=>v.user_id))];let names={};
+  if(ids.length){const {data:profiles}=await db.from('azi_app_profiles').select('id,display_name').in('id',ids);(profiles||[]).forEach(p=>names[p.id]=p.display_name||'AZi creator')}
+  const cards=await Promise.all(data.map(async v=>{
+   const {data:signed,error:signErr}=await db.storage.from(BUCKET).createSignedUrl(v.object_path,3600);
+   if(signErr) return '<article class="card"><div class="empty">This video is temporarily unavailable.</div><div class="title">'+esc(v.title)+'</div></article>';
+   const url=esc(signed.signedUrl);
+   return '<article class="card"><video controls playsinline preload="metadata" controlsList="nodownload" src="'+url+'"></video><div class="meta"><div class="title">'+esc(v.title)+'</div><span class="date">'+new Date(v.created_at).toLocaleDateString()+'</span></div><div class="date">By '+esc(names[v.user_id]||'AZi creator')+'</div>'+(v.description?'<p class="desc">'+esc(v.description)+'</p>':'')+'<div class="actions"><span class="date">'+Number(v.views_count||0)+' views</span><button class="btn" type="button" data-report="'+esc(v.id)+'">⚑ Report</button></div></article>';
+  }));
+  $('videos').innerHTML=cards.join('');message(data.length+' public video'+(data.length===1?'':'s')+' loaded.');
+ }catch(e){message('Videos could not be loaded: '+(e.message||'Unknown error'))}
+}
+function openReport(id){if(!user){message('Sign in on the Home page before reporting a video.');return}reportId=id;$('reason').value='spam';$('details').value='';$('reportDialog').classList.add('open')}
+function closeReport(){$('reportDialog').classList.remove('open');reportId=null}
+$('videos').addEventListener('click',e=>{const b=e.target.closest('[data-report]');if(b)openReport(b.dataset.report)});
+$('cancel').onclick=closeReport;$('reportDialog').addEventListener('click',e=>{if(e.target===$('reportDialog'))closeReport()});
+$('submit').onclick=async()=>{if(!user||!reportId)return;const b=$('submit');b.disabled=true;b.textContent='Submitting…';try{const {error}=await db.rpc('azi_submit_content_report',{p_target_type:'video',p_target_id:reportId,p_reason:$('reason').value,p_details:$('details').value.trim()||null});if(error)throw error;closeReport();message('Video report submitted privately. Thank you.')}catch(e){message(e.message||'Report could not be submitted.')}finally{b.disabled=false;b.textContent='Submit report'}};
+$('refresh').onclick=loadVideos;
+async function start(){if(!db){message('Supabase client failed to load.');return}const {data:{session}}=await db.auth.getSession();user=session?.user||null;$('account').textContent=user?(user.email||'Signed in'):'Guest';await loadVideos();db.auth.onAuthStateChange((_event,session)=>{user=session?.user||null;$('account').textContent=user?(user.email||'Signed in'):'Guest'})}
+start();
+})();
+</script>
+</body></html>
