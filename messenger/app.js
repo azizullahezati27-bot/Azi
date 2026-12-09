@@ -5,7 +5,7 @@ const SUPABASE_URL = 'https://vwapnekvffclveogeqkm.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_lrsWM95rZcWpuq1hN7a_wQ_pcQIObTV';
 const SHARED_AUTH_STORAGE_KEY = 'sb-vwapnekvffclveogeqkm-auth-token';
 const client = window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, { auth: { storageKey: SHARED_AUTH_STORAGE_KEY, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }) : null;
-const state = { user:null, conversations:[], activeConversationId:null, activePeer:null, realtime:null, searchTimer:null, call:null, callRoom:null, callJoining:false, callMuted:false, callCamera:false, callPollTimer:null, callReconnectAt:0 };
+const state = { user:null, conversations:[], activeConversationId:null, activePeer:null, realtime:null, searchTimer:null, call:null, callRoom:null, callJoining:false, callMuted:false, callCamera:false, callPollTimer:null, callReconnectAt:0, groups:[], channels:[], activeGroupId:null, activeChannelId:null };
 window.AZI_MESSENGER = {
  get client(){return client;},
  get user(){return state.user;},
@@ -110,7 +110,7 @@ async function startDirectConversation(profile){
 }
 function stopRealtime(){if(state.realtime&&client){client.removeChannel(state.realtime);state.realtime=null;}}
 function stopCallPolling(){window.AZI_CALLS?.stop();}
-function startRealtime(){if(!client||!state.user||state.realtime)return;state.realtime=client.channel('gaop-user-inbox').on('postgres_changes',{event:'INSERT',schema:'public',table:'direct_messages'},payload=>{loadConversations();if(payload.new.conversation_id===state.activeConversationId)renderMessage(payload.new);}).on('postgres_changes',{event:'INSERT',schema:'public',table:'direct_message_media'},payload=>{if(payload.new.conversation_id===state.activeConversationId)renderMedia(payload.new);loadConversations();}).on('postgres_changes',{event:'*',schema:'public',table:'azi_app_calls'},payload=>window.AZI_CALLS?.onCallRow(payload)).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){toast('Live messaging disconnected. Call checks will continue through a fallback route.');}});}
+function startRealtime(){if(!client||!state.user||state.realtime)return;state.realtime=client.channel('gaop-user-inbox').on('postgres_changes',{event:'INSERT',schema:'public',table:'direct_messages'},payload=>{loadConversations();if(payload.new.conversation_id===state.activeConversationId)renderMessage(payload.new);}).on('postgres_changes',{event:'INSERT',schema:'public',table:'direct_message_media'},payload=>{if(payload.new.conversation_id===state.activeConversationId)renderMedia(payload.new);loadConversations();}).on('postgres_changes',{event:'*',schema:'public',table:'azi_app_calls'},payload=>window.AZI_CALLS?.onCallRow(payload)).on('postgres_changes',{event:'INSERT',schema:'public',table:'azi_messenger_group_messages'},payload=>{if(payload.new.group_id===state.activeGroupId)loadGroupMessages();}).on('postgres_changes',{event:'INSERT',schema:'public',table:'azi_messenger_channel_posts'},payload=>{if(payload.new.channel_id===state.activeChannelId)loadChannelPosts();}).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){toast('Live messaging disconnected. Call checks will continue through a fallback route.');}});}
 function renderMessage(message){
  const area=$('messagesArea');if(area.querySelector('[data-message-id="'+message.id+'"]'))return;
  const node=document.createElement('div');node.className='message-bubble'+(message.sender_id===state.user.id?' mine':'');node.dataset.messageId=message.id;
@@ -174,8 +174,8 @@ async function renderMedia(row){
  const node=document.createElement('div');node.className='message-bubble media-bubble'+(row.sender_id===state.user.id?' mine':'');node.dataset.mediaId=row.id;
  const title=document.createElement('div');title.className='media-title';title.textContent=row.original_name||'Attachment';node.appendChild(title);
  const url=data.signedUrl;
- if(row.media_kind==='image'){const img=document.createElement('img');img.src=url;img.alt=row.original_name||'Image';img.loading='lazy';img.className='chat-media';node.appendChild(img);}
- else if(row.media_kind==='video'){const video=document.createElement('video');video.src=url;video.controls=true;video.playsInline=true;video.className='chat-media';node.appendChild(video);}
+ if(row.media_kind==='image'){const img=document.createElement('img');img.src=url;img.alt=row.original_name||'Image';img.loading='lazy';img.className='chat-media media-open';img.tabIndex=0;img.setAttribute('role','button');img.title='Tap to enlarge';img.addEventListener('click',()=>openImageViewer(url,row.original_name||'AZi image'));img.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openImageViewer(url,row.original_name||'AZi image');}});node.appendChild(img);const download=document.createElement('a');download.href=url;download.download=row.original_name||'azi-image';download.className='media-download media-download-modern';download.textContent='↓ Download image';download.rel='noopener';node.appendChild(download);}
+ else if(row.media_kind==='video'){const video=document.createElement('video');video.src=url;video.controls=true;video.playsInline=true;video.preload='metadata';video.className='chat-media';node.appendChild(video);const download=document.createElement('a');download.href=url;download.download=row.original_name||'azi-video.mp4';download.className='media-download media-download-modern';download.textContent='↓ Download video';download.rel='noopener';node.appendChild(download);}
  else if(row.media_kind==='audio'){const audio=document.createElement('audio');audio.src=url;audio.controls=true;audio.preload='metadata';let registering=false,replaying=false;audio.addEventListener('play',async()=>{if(replaying){replaying=false;return;}if(registering){audio.pause();return;}registering=true;audio.pause();try{const {data,error}=await client.rpc('register_direct_media_play',{target_media:row.id});if(error)throw error;const result=Array.isArray(data)?data[0]:data;meta.textContent='Play '+result.plays+' of 2'+(result.plays>=2?' · Expires in 2 minutes':'');if(result.plays>=2){setTimeout(()=>{audio.pause();audio.removeAttribute('src');audio.load();node.remove();},120000);}replaying=true;await audio.play();}catch(error){replaying=false;audio.pause();toast(error.message||'Could not register audio playback.');}finally{registering=false;}},{once:false});node.appendChild(audio);}
  else{const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Download file';link.className='media-download';node.appendChild(link);}
  const meta=document.createElement('small');meta.textContent=(row.byte_size/1024/1024).toFixed(2)+' MB'+(row.media_kind==='image'?' · 20-hour expiry':row.media_kind==='audio'?' · 2 plays, then 2-minute expiry':row.delete_after?' · Expiry scheduled':'');node.appendChild(meta);
@@ -215,6 +215,145 @@ function endGaopCall(){window.AZI_CALLS?.end();}
 function shareLocation(){if(!navigator.geolocation){toast('Location sharing is not supported.');return;}navigator.geolocation.getCurrentPosition(pos=>{const url='https://maps.google.com/?q='+pos.coords.latitude.toFixed(5)+','+pos.coords.longitude.toFixed(5);$('messageInput').value=url;toast('Location link added to the message box. Press Send to share it.');},()=>toast('Location permission was denied or location could not be retrieved.'),{enableHighAccuracy:true,timeout:12000});}
 function applyAccent(color,save=true){if(!/^#[0-9a-f]{6}$/i.test(color))return;const legacyGold=['#b6a078','#d8b66d','#f0d89e','#e9cf91','#c49b52'].includes(color.toLowerCase());if(legacyGold)color='#6658d3';document.documentElement.style.setProperty('--accent',color);document.documentElement.style.setProperty('--accent2',color);document.documentElement.style.setProperty('--accent-rgb',color);const picker=$('accentPicker');if(picker)picker.value=color;const preset=$('palettePreset');if(preset)preset.value=['#6658d3','#229ed9','#537f70','#647c9b','#987b9d'].includes(color.toLowerCase())?color.toLowerCase():'';if(save)localStorage.setItem('azi-messenger-accent',color);}
 function loadTheme(){const saved=localStorage.getItem('azi-messenger-theme')||localStorage.getItem('gaop-theme');document.body.classList.toggle('dark',saved==='dark');applyAccent(localStorage.getItem('azi-messenger-accent')||'#6658d3',false);}
+
+function renderNamePulse(){
+ const host=$('namePulse');if(!host)return;
+ const names=[...new Set(state.conversations.map(c=>c.peer?.display_name||c.peer?.username).filter(Boolean))];
+ const values=names.length?names:['AZi Messenger','Your community','Stay connected'];
+ host.querySelectorAll('.pulse-track').forEach((track,index)=>{
+  track.replaceChildren();
+  const laneNames=[...values.slice(index),...values,...values];
+  laneNames.forEach(name=>{const chip=document.createElement('span');chip.className='pulse-name';chip.textContent=name;track.appendChild(chip);});
+ });
+}
+function openImageViewer(url,name){
+ const modal=$('imageViewer'),img=$('viewerImage'),download=$('viewerDownload');
+ if(!modal||!img||!download)return;
+ img.src=url;img.alt=name||'Expanded image';download.href=url;download.download=(name||'azi-image').replace(/[\\/]/g,'_');modal.classList.remove('hidden');
+}
+function closeImageViewer(){const modal=$('imageViewer');if(!modal)return;modal.classList.add('hidden');$('viewerImage').removeAttribute('src');}
+function communityToast(message){toast(message);}
+function renderCommunityList(host,items,kind,members){
+ host.replaceChildren();
+ if(!items.length){const p=document.createElement('p');p.className='feature-note';p.textContent=kind==='group'?'No groups yet. Create the first group.':'No channels yet. Create a channel or explore public channels.';host.appendChild(p);return;}
+ items.forEach(item=>{
+  const card=document.createElement('article');card.className='community-card';
+  const main=document.createElement('button');main.type='button';main.className='community-card-main';
+  const title=document.createElement('b');title.textContent=item.name;
+  const desc=document.createElement('small');desc.textContent=item.description|| (kind==='group'?'Community group':'Broadcast channel');
+  const meta=document.createElement('span');meta.textContent=kind==='group'?(item.is_private?'Private group':'Public group'):(item.is_public?'Public channel':'Private channel');
+  main.append(title,desc,meta);main.addEventListener('click',()=>kind==='group'?openGroup(item):openChannel(item));card.appendChild(main);
+  const isMember=members.has(item.id)||(kind==='group'?item.created_by===state.user.id:item.owner_id===state.user.id);
+  if(!isMember){
+   const join=document.createElement('button');join.type='button';join.className='secondary-btn community-join';join.textContent='Join';
+   join.addEventListener('click',()=>kind==='group'?joinGroup(item):joinChannel(item));card.appendChild(join);
+  }
+  host.appendChild(card);
+ });
+}
+async function loadCommunityData(){
+ if(!state.user)return;
+ const [g,m,c,cm]=await Promise.all([
+  client.from('azi_messenger_groups').select('id,name,description,created_by,is_private,created_at').order('created_at',{ascending:false}),
+  client.from('azi_messenger_group_members').select('group_id,role').eq('user_id',state.user.id),
+  client.from('azi_messenger_channels').select('id,name,description,owner_id,is_public,created_at').order('created_at',{ascending:false}),
+  client.from('azi_messenger_channel_members').select('channel_id,role').eq('user_id',state.user.id)
+ ]);
+ if(g.error||m.error||c.error||cm.error){communityToast('Could not load communities: '+(g.error||m.error||c.error||cm.error).message);return;}
+ state.groups=g.data||[];state.channels=c.data||[];
+ renderCommunityList($('groupList'),state.groups,'group',new Set((m.data||[]).map(x=>x.group_id)));
+ renderCommunityList($('channelList'),state.channels,'channel',new Set((cm.data||[]).map(x=>x.channel_id)));
+}
+async function createCommunity(kind){
+ const name=prompt(kind==='group'?'Group name':'Channel name');if(!name||name.trim().length<2)return;
+ const description=prompt('Short description (optional)')||'';
+ const isPrivate=kind==='group'?confirm('Make this group private? Press Cancel for public.'):!confirm('Make this channel public? Press Cancel for private.');
+ const table=kind==='group'?'azi_messenger_groups':'azi_messenger_channels';
+ const ownerField=kind==='group'?'created_by':'owner_id';
+ const privacyField=kind==='group'?'is_private':'is_public';
+ const payload={name:name.trim(),description:description.trim(),[ownerField]:state.user.id,[privacyField]:kind==='group'?isPrivate:!isPrivate};
+ const {data,error}=await client.from(table).insert(payload).select('id').single();
+ if(error){communityToast('Could not create '+kind+': '+error.message);return;}
+ const memberTable=kind==='group'?'azi_messenger_group_members':'azi_messenger_channel_members';
+ const idField=kind==='group'?'group_id':'channel_id';
+ const {error:memberError}=await client.from(memberTable).insert({[idField]:data.id,user_id:state.user.id,role:'owner'});
+ if(memberError){communityToast('Created, but owner membership failed: '+memberError.message);return;}
+ communityToast((kind==='group'?'Group':'Channel')+' created.');await loadCommunityData();
+}
+async function joinGroup(group){
+ const {error}=await client.from('azi_messenger_group_members').insert({group_id:group.id,user_id:state.user.id,role:'member'});
+ if(error){communityToast('Could not join group: '+error.message);return;}
+ await loadCommunityData();openGroup(group);
+}
+async function joinChannel(channel){
+ const {error}=await client.from('azi_messenger_channel_members').insert({channel_id:channel.id,user_id:state.user.id,role:'subscriber'});
+ if(error){communityToast('Could not subscribe: '+error.message);return;}
+ await loadCommunityData();openChannel(channel);
+}
+async function openGroup(group){
+ state.activeGroupId=group.id;$('groupDetail').classList.remove('hidden');$('groupDetailName').textContent=group.name;$('groupDetailMeta').textContent=group.is_private?'Private group':'Public group';await loadGroupMessages();
+}
+async function loadGroupMessages(){
+ if(!state.activeGroupId)return;
+ const host=$('groupMessages');host.replaceChildren();
+ const {data,error}=await client.from('azi_messenger_group_messages').select('id,sender_id,body,created_at').eq('group_id',state.activeGroupId).order('created_at',{ascending:true}).limit(150);
+ if(error){communityToast('Could not load group messages: '+error.message);return;}
+ (data||[]).forEach(row=>{const item=document.createElement('article');item.className='community-message'+(row.sender_id===state.user.id?' mine':'');const body=document.createElement('p');body.textContent=row.body;const meta=document.createElement('small');meta.textContent=new Date(row.created_at).toLocaleString();item.append(body,meta);host.appendChild(item);});
+ host.scrollTop=host.scrollHeight;
+}
+async function sendGroupMessage(){
+ const input=$('groupMessageInput'),body=input.value.trim();if(!body||!state.activeGroupId)return;
+ const {error}=await client.from('azi_messenger_group_messages').insert({group_id:state.activeGroupId,sender_id:state.user.id,body});
+ if(error){communityToast('Could not send group message: '+error.message);return;}input.value='';await loadGroupMessages();
+}
+async function openChannel(channel){
+ state.activeChannelId=channel.id;$('channelDetail').classList.remove('hidden');$('channelDetailName').textContent=channel.name;$('channelDetailMeta').textContent=channel.is_public?'Public channel':'Private channel';const owner=channel.owner_id===state.user.id;$('channelOwnerTag').textContent=owner?'Owner · Manage':'Subscriber';$('channelComposer').classList.toggle('hidden',!owner);await loadChannelPosts();
+}
+async function loadChannelPosts(){
+ if(!state.activeChannelId)return;
+ const host=$('channelPosts');host.replaceChildren();
+ const {data,error}=await client.from('azi_messenger_channel_posts').select('id,author_id,body,created_at').eq('channel_id',state.activeChannelId).order('created_at',{ascending:true}).limit(150);
+ if(error){communityToast('Could not load channel posts: '+error.message);return;}
+ (data||[]).forEach(row=>{const item=document.createElement('article');item.className='community-message';const body=document.createElement('p');body.textContent=row.body;const meta=document.createElement('small');meta.textContent=new Date(row.created_at).toLocaleString();item.append(body,meta);host.appendChild(item);});
+ host.scrollTop=host.scrollHeight;
+}
+async function publishChannelPost(){
+ const input=$('channelPostInput'),body=input.value.trim();if(!body||!state.activeChannelId)return;
+ const {error}=await client.from('azi_messenger_channel_posts').insert({channel_id:state.activeChannelId,author_id:state.user.id,body});
+ if(error){communityToast('Could not publish: '+error.message);return;}input.value='';await loadChannelPosts();
+}
+async function inviteCommunityMember(kind){
+ const username=prompt('Enter the AZi username to invite');if(!username||username.trim().length<2)return;
+ const {data:profile,error}=await client.from('profiles').select('id,username').eq('username',username.trim()).maybeSingle();
+ if(error||!profile){communityToast('User not found.');return;}
+ const table=kind==='group'?'azi_messenger_group_members':'azi_messenger_channel_members',key=kind==='group'?'group_id':'channel_id',id=kind==='group'?state.activeGroupId:state.activeChannelId;
+ if(!id)return;
+ const role=kind==='group'?'member':'subscriber';
+ const {error:inviteError}=await client.from(table).insert({[key]:id,user_id:profile.id,role});
+ if(inviteError){communityToast('Invite failed: '+inviteError.message);return;}
+ communityToast('Member added.');
+}
+async function loadCreatorDashboard(){
+ if(!state.user)return;
+ const status=$('creatorStatus');status.textContent='Loading your video statistics…';
+ const [v,e,m]=await Promise.all([
+  client.from('azi_user_videos').select('id,title,views_count,downloads_count,created_at').eq('user_id',state.user.id).order('created_at',{ascending:false}).limit(50),
+  client.from('azi_creator_earnings').select('amount,currency_code,status,source,created_at').eq('creator_id',state.user.id),
+  client.from('azi_creator_monetization').select('status,preferred_payout_method,country_code,review_note').eq('user_id',state.user.id).maybeSingle()
+ ]);
+ if(v.error||e.error||m.error){status.textContent='Some creator statistics could not be loaded: '+(v.error||e.error||m.error).message;return;}
+ const videos=v.data||[],earnings=e.data||[];
+ $('creatorVideoCount').textContent=String(videos.length);
+ $('creatorViews').textContent=videos.reduce((n,x)=>n+Number(x.views_count||0),0).toLocaleString();
+ $('creatorDownloads').textContent=videos.reduce((n,x)=>n+Number(x.downloads_count||0),0).toLocaleString();
+ const total=earnings.filter(x=>x.status!=='reversed').reduce((n,x)=>n+Number(x.amount||0),0);
+ const currency=earnings[0]?.currency_code||'USD';$('creatorEarnings').textContent=total.toFixed(2)+' '+currency;
+ status.textContent=m.data?'Creator program status: '+m.data.status:'Creator monetization application is not registered.';
+ const host=$('creatorVideoList');host.replaceChildren();
+ if(!videos.length){const p=document.createElement('p');p.className='feature-note';p.textContent='No uploaded videos are linked to this account yet.';host.appendChild(p);}
+ videos.forEach(video=>{const card=document.createElement('article');card.className='creator-video-card';const title=document.createElement('b');title.textContent=video.title||'Untitled video';const stats=document.createElement('small');stats.textContent=Number(video.views_count||0).toLocaleString()+' views · '+Number(video.downloads_count||0).toLocaleString()+' downloads';card.append(title,stats);host.appendChild(card);});
+}
+
 $('authSubmit').addEventListener('click',submitAuth);$('authPassword').addEventListener('keydown',e=>{if(e.key==='Enter')submitAuth();});
 $('accountBtn').addEventListener('click',async()=>{if(!client)return;await client.auth.signOut();showAuth();authMessage('You have signed out.');});
 $('newChatBtn').addEventListener('click',openModal);$('createChatBtn').addEventListener('click',searchPeople);$('newContactName').addEventListener('input',()=>{clearTimeout(state.searchTimer);state.searchTimer=setTimeout(searchPeople,450);});$('cancelModal').addEventListener('click',closeModal);$('modalClose').addEventListener('click',closeModal);$('modalBackdrop').addEventListener('click',e=>{if(e.target===$('modalBackdrop'))closeModal();});
@@ -223,11 +362,12 @@ $('paletteBtn').addEventListener('click',()=>$('accentPicker').click());
 $('accentPicker').addEventListener('input',e=>applyAccent(e.target.value));
 $('palettePreset').addEventListener('change',e=>{if(e.target.value)applyAccent(e.target.value);});
 $('searchInput').addEventListener('input',renderContactList);
+$('createGroupBtn')?.addEventListener('click',()=>createCommunity('group'));$('createChannelBtn')?.addEventListener('click',()=>createCommunity('channel'));$('sendGroupMessageBtn')?.addEventListener('click',sendGroupMessage);$('groupMessageInput')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();sendGroupMessage();}});$('publishChannelPostBtn')?.addEventListener('click',publishChannelPost);$('refreshCreatorBtn')?.addEventListener('click',loadCreatorDashboard);$('groupConferenceBtn')?.addEventListener('click',()=>communityToast('Group conference needs an SFU media service. One-to-one calling is available now.'));$('viewerClose')?.addEventListener('click',closeImageViewer);$('imageViewer')?.addEventListener('click',e=>{if(e.target===$('imageViewer'))closeImageViewer();});document.querySelectorAll('[data-community-tab]').forEach(btn=>btn.addEventListener('click',()=>{const groups=btn.dataset.communityTab==='groups';document.querySelectorAll('[data-community-tab]').forEach(x=>x.classList.toggle('active',x===btn));$('groupsPanel').classList.toggle('hidden',!groups);$('channelsPanel').classList.toggle('hidden',groups);}));
 async function init(){
  loadTheme();initSpeechSettings();if(!client){authMessage('Supabase connection is unavailable.',true);return;}
  const {data:{session},error}=await client.auth.getSession();if(error){authMessage(error.message,true);return;}
- if(session){showApp(session.user);await loadConversations();}else showAuth();
- client.auth.onAuthStateChange((event,session)=>{if(session&&event==='SIGNED_IN'){showApp(session.user);loadConversations();}if(!session&&event==='SIGNED_OUT')showAuth();});
+ if(session){showApp(session.user);await loadConversations();await loadCommunityData();await loadCreatorDashboard();}else showAuth();
+ client.auth.onAuthStateChange((event,session)=>{if(session&&event==='SIGNED_IN'){showApp(session.user);loadConversations();loadCommunityData();loadCreatorDashboard();}if(!session&&event==='SIGNED_OUT')showAuth();});
  if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 }
 init();
