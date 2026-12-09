@@ -2,14 +2,17 @@
   "name": "azi-android",
   "version": "1.0.0",
   "private": true,
-  "description": "Android wrapper for the AZi application",
+  "description": "AZi mobile app for Android and iOS",
   "scripts": {
     "android:sync": "cap sync android",
-    "android:build:debug": "cd android && ./gradlew assembleDebug"
+    "android:build:debug": "cd android && ./gradlew assembleDebug",
+    "ios:sync": "cap sync ios",
+    "ios:build:simulator": "xcodebuild -workspace ios/App/App.xcworkspace -scheme App -sdk iphonesimulator -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO"
   },
   "dependencies": {
     "@capacitor/android": "7.6.9",
-    "@capacitor/core": "7.4.3"
+    "@capacitor/core": "7.4.3",
+    "@capacitor/ios": "7.6.9"
   },
   "devDependencies": {
     "@capacitor/cli": "7.4.3"
