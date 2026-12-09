@@ -139,6 +139,23 @@ html{scroll-behavior:auto!important}*,*::before,*::after{scroll-behavior:auto!im
 :root[data-azi-theme="light"] .primary{background:#536b83!important;color:#fff!important;box-shadow:none!important}
 :root[data-azi-theme="light"] .toast{background:#34485d!important;color:#fff!important}
 
+
+/* Theme control reliability and expanded creator/video workspace */
+:root[data-azi-theme="dark"]{color-scheme:dark}
+:root[data-azi-theme="light"]{color-scheme:light}
+:root[data-azi-theme="light"] body,:root[data-azi-theme="light"] .layout{background:var(--bg)!important;color:var(--text)!important}
+:root[data-azi-theme="light"] .side,:root[data-azi-theme="light"] .right-card,:root[data-azi-theme="light"] .post,:root[data-azi-theme="light"] .composer{background:var(--panel)!important;color:var(--text)!important;border-color:var(--line)!important;box-shadow:none!important}
+:root[data-azi-theme="light"] .top{background:var(--panel)!important;color:var(--text)!important;backdrop-filter:none!important;box-shadow:none!important}
+:root[data-azi-theme="light"] .nav.active,:root[data-azi-theme="light"] .nav:hover{background:var(--soft)!important;color:var(--text)!important}
+:root[data-azi-theme="dark"] body{background:var(--bg)!important;color:var(--text)!important}
+#videosPanel{width:100%;max-width:none;min-height:calc(100dvh - 112px);padding:clamp(14px,2vw,26px);box-shadow:none!important}
+#videoFeed{grid-template-columns:minmax(0,1fr)!important;gap:18px!important}
+#videoFeed .post{width:100%;max-width:none;margin:0;padding:clamp(12px,2vw,22px);box-shadow:none!important;border-radius:15px}
+#videoFeed video{display:block;width:100%!important;max-height:78dvh!important;min-height:260px;object-fit:contain;background:#080d14;border-radius:12px}
+#themePickerToggle{box-shadow:none!important}
+.panel,.post,.composer,.right-card{box-shadow:none!important}
+@media(min-width:960px){.layout{max-width:1440px;grid-template-columns:210px minmax(0,1fr) 250px;gap:16px}.main{width:100%;max-width:none}}
+@media(max-width:650px){#videosPanel{min-height:calc(100dvh - 80px);padding:10px}#videoFeed video{min-height:230px;max-height:72dvh!important}}
 </style>
 </head>
 <body>
