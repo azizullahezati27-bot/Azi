@@ -218,3 +218,19 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .call-card{width:min(680px,calc(100vw - 28px));max-height:90vh;overflow:auto}
 .call-controls{display:flex;flex-wrap:wrap;justify-content:center;gap:9px}
 @media(max-width:600px){.call-stage{min-height:190px}.call-video.remote{min-height:190px}.call-card{padding:15px}}
+
+/* AZi Messenger: full-viewport four-zone layout, restrained Twitter-like surfaces */
+html,body{width:100%;height:100%;min-height:100%;overflow:hidden}
+.app-shell{width:100%;max-width:none;height:100dvh;min-height:0;margin:0;padding:0 14px 92px;display:flex;flex-direction:column}
+.topbar{height:64px;min-height:64px;flex:0 0 64px}
+.layout{height:auto;min-height:0;flex:1;grid-template-columns:minmax(245px,27%) minmax(0,1fr);gap:12px;padding:12px 0 0}
+.sidebar,.chat-panel,.feature-view{border-radius:14px;box-shadow:none;background:var(--surface-unified)!important}
+.sidebar{padding:14px 12px}.chat-panel{min-height:0}
+.bottom-nav{bottom:max(8px,env(safe-area-inset-bottom));width:min(900px,calc(100% - 24px));box-shadow:none;backdrop-filter:none;background:var(--surface-unified)!important}
+.nav-item.active{box-shadow:none;background:color-mix(in srgb,var(--accent) 12%,var(--surface-unified))}
+.palette-btn{width:38px;height:38px;border:2px solid var(--accent);border-radius:50%;background:conic-gradient(#8ba9c7 0 20%,#9b8bd1 20% 40%,#5b9f8c 40% 60%,#d17f91 60% 80%,#c2a7a0 80% 100%);color:transparent;font-size:0;box-shadow:none}
+.palette-preset{display:none!important}
+.brand-mark,.welcome-logo{box-shadow:none!important;background:var(--accent)!important}
+.icon-btn,.tool-btn,.avatar,.primary-btn,.send-btn,.secondary-btn{box-shadow:none!important}
+.contact-list-avatar{border:1px solid var(--line)}
+@media(max-width:760px){.app-shell{padding:0 8px 78px}.topbar{height:54px;min-height:54px;flex-basis:54px}.layout{height:auto;grid-template-columns:1fr;padding-top:7px}.sidebar{max-height:145px}.chat-panel{min-height:0}.bottom-nav{width:calc(100% - 12px)}.nav-item{flex:1 0 0;min-width:0}.nav-item small{font-size:7.5px}}
