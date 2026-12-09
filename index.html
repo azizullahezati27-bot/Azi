@@ -439,9 +439,9 @@ window.recordVideoVoiceComment=async id=>{
    try{
     const blob=new Blob(chunks,{type:recorder.mimeType||'audio/webm'});if(blob.size>8*1024*1024)throw new Error('صوت بیش از ۸ مگابایت است');
     const ext=blob.type.includes('ogg')?'ogg':blob.type.includes('mp4')?'m4a':'webm',path=user.id+'/voice/'+crypto.randomUUID()+'.'+ext;
-    const {error:up}=await db.storage.from(BUCKET).upload(path,blob,{contentType:blob.type});if(up)throw up;
+    const {error:up}=await db.storage.from(BUCKET).upload(path,blob,{contentType:blob.type.split(';')[0]});if(up)throw up;
     const audio_url=db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
-    const {error}=await db.from('azi_video_comments').insert({video_id:id,user_id:user.id,body:'',audio_url});if(error)throw error;
+    const {error}=await db.from('azi_video_comments').insert({video_id:id,user_id:user.id,body:'',audio_url,audio_mime_type:blob.type});if(error)throw error;
     await loadVideos();const el=$('videoComments'+id);if(el)el.style.display='block';toast('نظر صوتی ویدئو ثبت شد');
    }catch(e){toast(e.message||'ثبت نظر صوتی ناموفق بود')}
   };
@@ -594,7 +594,7 @@ window.recordVoiceComment=async id=>{
     if(blob.size>8*1024*1024)throw new Error('صدای ضبط‌شده بیش از ۸ مگابایت است');
     const ext=blob.type.includes('ogg')?'ogg':blob.type.includes('mp4')?'m4a':'webm';
     const path=user.id+'/voice/'+crypto.randomUUID()+'.'+ext;
-    const {error:uploadError}=await db.storage.from(BUCKET).upload(path,blob,{contentType:blob.type,upsert:false});if(uploadError)throw uploadError;
+    const {error:uploadError}=await db.storage.from(BUCKET).upload(path,blob,{contentType:blob.type.split(';')[0],upsert:false});if(uploadError)throw uploadError;
     const audio_url=db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
     const {error}=await db.from('azi_app_comments').insert({post_id:id,author_id:user.id,body:'',audio_url,audio_mime_type:blob.type});if(error)throw error;
     await loadFeed();const box=$('c'+id);if(box)box.style.display='block';toast('نظر صوتی ثبت شد');
