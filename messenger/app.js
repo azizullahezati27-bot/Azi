@@ -30,10 +30,10 @@ function closeModal(){$('modalBackdrop').classList.add('hidden');}
 function escapeText(value){return String(value??'');}
 function renderContactList(){
  const host=$('contactList');host.innerHTML='';
- if(!state.conversations.length){host.innerHTML='<div class="empty-contacts"><span>✉</span><b>هنوز گفت‌وگویی ندارید</b><small>برای آغاز، پیام تازه را انتخاب کنید و نام کاربری مخاطب را جست‌وجو کنید.</small></div>';return;}
+ if(!state.conversations.length){host.innerHTML='<div class="empty-contacts"><span>✉</span><b>No conversations yet</b><small>Select New message and search for a contact username to get started.</small></div>';return;}
  const query=$('searchInput').value.trim().toLocaleLowerCase();
  const filtered=state.conversations.filter(c=>(c.peer.display_name+' '+c.peer.username).toLocaleLowerCase().includes(query));
- if(!filtered.length){host.innerHTML='<div class="empty-contacts"><b>مخاطبی پیدا نشد</b></div>';return;}
+ if(!filtered.length){host.innerHTML='<div class="empty-contacts"><b>No contact found</b></div>';return;}
  filtered.forEach(c=>{
   const b=document.createElement('button');b.type='button';b.className='contact-result'+(c.id===state.activeConversationId?' active':'');b.style.cssText='width:100%;display:flex;align-items:center;gap:10px;text-align:right;padding:12px 9px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--text);cursor:pointer;border-radius:10px';
   const avatar=document.createElement('span');avatar.textContent=(c.peer.display_name||c.peer.username||'A').trim()[0].toUpperCase();avatar.style.cssText='width:38px;height:38px;flex:0 0 38px;border-radius:50%;display:grid;place-items:center;background:var(--panel2);color:var(--accent);font-weight:bold';
@@ -50,7 +50,7 @@ async function loadConversations(){
  if(a.error||b.error){toast('Could not load conversations: '+(a.error||b.error).message);return;}
  const rows=[...(a.data||[]),...(b.data||[])];rows.sort((x,y)=>new Date(y.created_at)-new Date(x.created_at));
  if(!rows.length){state.conversations=[];renderContactList();return;}
- // فقط گفت‌وگوهایی نمایش داده شوند که در آن‌ها پیام، فایل ارسالی یا تماس ثبت شده باشد.
+ // Only show conversations that contain a message, shared file, or call.
  const conversationIds=rows.map(r=>r.id);
  const [messages,media,calls]=await Promise.all([
   client.from('direct_messages').select('conversation_id').in('conversation_id',conversationIds).limit(1000),
@@ -132,7 +132,7 @@ function renderMessage(message){
  const area=$('messagesArea');if(area.querySelector('[data-message-id="'+message.id+'"]'))return;
  const node=document.createElement('div');node.className='message-bubble'+(message.sender_id===state.user.id?' mine':'');node.dataset.messageId=message.id;
  node.textContent=message.deleted_for_everyone_at?'This message was deleted':message.body;
- const meta=document.createElement('small');meta.textContent=new Date(message.created_at).toLocaleTimeString('fa-AF',{hour:'2-digit',minute:'2-digit'});node.appendChild(meta);area.appendChild(node);area.scrollTop=area.scrollHeight;
+ const meta=document.createElement('small');meta.textContent=new Date(message.created_at).toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'});node.appendChild(meta);area.appendChild(node);area.scrollTop=area.scrollHeight;
 }
 async function loadMessages(conversationId){
  const area=$('messagesArea');area.innerHTML='<div class="date-pill">Conversation</div>';
