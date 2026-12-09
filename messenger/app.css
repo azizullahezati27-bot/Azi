@@ -192,3 +192,16 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
  border-radius:11px;background:var(--surface-unified);color:var(--text);font-size:11px
 }
 @media(max-width:760px){.palette-preset{max-width:82px;font-size:10px;padding:0 4px}.top-actions{gap:5px}}
+
+/* Map widgets and map labels follow the same user-selected palette. */
+.map,.map-view,.map-container,.map-canvas,.leaflet-container,.mapboxgl-map,.gm-style{
+ background:var(--surface-unified)!important;color:var(--text)!important;
+ border-color:var(--line)!important
+}
+.map-popup,.leaflet-popup-content-wrapper,.mapboxgl-popup-content{
+ background:var(--surface-unified)!important;color:var(--text)!important;
+ border:1px solid var(--accent)!important
+}
+.map-marker,.map-control,.leaflet-control,.mapboxgl-ctrl{
+ accent-color:var(--accent)
+}
