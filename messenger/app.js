@@ -291,7 +291,8 @@ async function joinChannel(channel){
  await loadCommunityData();openChannel(channel);
 }
 async function openGroup(group){
- state.activeGroupId=group.id;$('groupDetail').classList.remove('hidden');$('groupDetailName').textContent=group.name;$('groupDetailMeta').textContent=group.is_private?'Private group':'Public group';await loadGroupMessages();
+ state.activeGroupId=group.id;$('groupDetail').classList.remove('hidden');$('groupDetailName').textContent=group.name;$('groupDetailMeta').textContent=group.is_private?'Private group':'Public group';
+ const {data:membership}=await client.from('azi_messenger_group_members').select('role').eq('group_id',group.id).eq('user_id',state.user.id).maybeSingle();const admin=['owner','admin','moderator'].includes(membership?.role);$('groupInviteBtn').classList.toggle('hidden',!admin);$('groupManageBtn').classList.toggle('hidden',!admin);await loadGroupMessages();
 }
 async function loadGroupMessages(){
  if(!state.activeGroupId)return;
@@ -307,7 +308,7 @@ async function sendGroupMessage(){
  if(error){communityToast('Could not send group message: '+error.message);return;}input.value='';await loadGroupMessages();
 }
 async function openChannel(channel){
- state.activeChannelId=channel.id;$('channelDetail').classList.remove('hidden');$('channelDetailName').textContent=channel.name;$('channelDetailMeta').textContent=channel.is_public?'Public channel':'Private channel';const owner=channel.owner_id===state.user.id;$('channelOwnerTag').textContent=owner?'Owner · Manage':'Subscriber';$('channelComposer').classList.toggle('hidden',!owner);await loadChannelPosts();
+ state.activeChannelId=channel.id;$('channelDetail').classList.remove('hidden');$('channelDetailName').textContent=channel.name;$('channelDetailMeta').textContent=channel.is_public?'Public channel':'Private channel';const owner=channel.owner_id===state.user.id;$('channelOwnerTag').textContent=owner?'Owner · Manage':'Subscriber';$('channelComposer').classList.toggle('hidden',!owner);$('channelInviteBtn').classList.toggle('hidden',!owner);$('channelManageBtn').classList.toggle('hidden',!owner);$('channelLeaveBtn').classList.toggle('hidden',owner);await loadChannelPosts();
 }
 async function loadChannelPosts(){
  if(!state.activeChannelId)return;
@@ -333,7 +334,33 @@ async function inviteCommunityMember(kind){
  if(inviteError){communityToast('Invite failed: '+inviteError.message);return;}
  communityToast('Member added.');
 }
-window.AZI_MESSENGER_UI={inviteGroup:()=>inviteCommunityMember('group'),inviteChannel:()=>inviteCommunityMember('channel')};
+
+async function manageGroupMember(){
+ const username=prompt('Enter the group member username');if(!username||!state.activeGroupId)return;
+ const {data:user}=await client.from('profiles').select('id,username').eq('username',username.trim()).maybeSingle();if(!user){communityToast('User not found.');return;}
+ const action=(prompt('Choose role: admin, moderator, member, or remove','member')||'').trim().toLowerCase();
+ if(action==='remove'){const {error}=await client.from('azi_messenger_group_members').delete().eq('group_id',state.activeGroupId).eq('user_id',user.id);if(error)communityToast('Could not remove member: '+error.message);else communityToast('Member removed.');return;}
+ if(!['admin','moderator','member'].includes(action)){communityToast('Role not recognized.');return;}
+ const {error}=await client.from('azi_messenger_group_members').update({role:action}).eq('group_id',state.activeGroupId).eq('user_id',user.id);
+ communityToast(error?'Could not update role: '+error.message:'Member role updated.');
+}
+async function manageChannelMember(){
+ const username=prompt('Enter the subscriber username');if(!username||!state.activeChannelId)return;
+ const {data:user}=await client.from('profiles').select('id,username').eq('username',username.trim()).maybeSingle();if(!user){communityToast('User not found.');return;}
+ const action=(prompt('Choose role: moderator, subscriber, or remove','subscriber')||'').trim().toLowerCase();
+ if(action==='remove'){const {error}=await client.from('azi_messenger_channel_members').delete().eq('channel_id',state.activeChannelId).eq('user_id',user.id);communityToast(error?'Could not remove subscriber: '+error.message:'Subscriber removed.');return;}
+ if(!['moderator','subscriber'].includes(action)){communityToast('Role not recognized.');return;}
+ const {error}=await client.from('azi_messenger_channel_members').update({role:action}).eq('channel_id',state.activeChannelId).eq('user_id',user.id);
+ communityToast(error?'Could not update subscriber: '+error.message:'Subscriber role updated.');
+}
+async function leaveChannel(){
+ if(!state.activeChannelId||!confirm('Leave this channel?'))return;
+ const {error}=await client.from('azi_messenger_channel_members').delete().eq('channel_id',state.activeChannelId).eq('user_id',state.user.id);
+ if(error){communityToast('Could not leave channel: '+error.message);return;}
+ state.activeChannelId=null;$('channelDetail').classList.add('hidden');await loadCommunityData();communityToast('You left the channel.');
+}
+
+window.AZI_MESSENGER_UI={inviteGroup:()=>inviteCommunityMember('group'),inviteChannel:()=>inviteCommunityMember('channel'),manageGroup:manageGroupMember,manageChannel:manageChannelMember,leaveChannel};
 async function loadCreatorDashboard(){
  if(!state.user)return;
  const status=$('creatorStatus');status.textContent='Loading your video statistics…';
@@ -363,7 +390,7 @@ $('paletteBtn').addEventListener('click',()=>$('accentPicker').click());
 $('accentPicker').addEventListener('input',e=>applyAccent(e.target.value));
 $('palettePreset').addEventListener('change',e=>{if(e.target.value)applyAccent(e.target.value);});
 $('searchInput').addEventListener('input',renderContactList);
-$('createGroupBtn')?.addEventListener('click',()=>createCommunity('group'));$('createChannelBtn')?.addEventListener('click',()=>createCommunity('channel'));$('sendGroupMessageBtn')?.addEventListener('click',sendGroupMessage);$('groupMessageInput')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();sendGroupMessage();}});$('publishChannelPostBtn')?.addEventListener('click',publishChannelPost);$('refreshCreatorBtn')?.addEventListener('click',loadCreatorDashboard);$('groupConferenceBtn')?.addEventListener('click',()=>communityToast('Group conference needs an SFU media service. One-to-one calling is available now.'));$('viewerClose')?.addEventListener('click',closeImageViewer);$('imageViewer')?.addEventListener('click',e=>{if(e.target===$('imageViewer'))closeImageViewer();});document.querySelectorAll('[data-community-tab]').forEach(btn=>btn.addEventListener('click',()=>{const groups=btn.dataset.communityTab==='groups';document.querySelectorAll('[data-community-tab]').forEach(x=>x.classList.toggle('active',x===btn));$('groupsPanel').classList.toggle('hidden',!groups);$('channelsPanel').classList.toggle('hidden',groups);}));
+$('createGroupBtn')?.addEventListener('click',()=>createCommunity('group'));$('createChannelBtn')?.addEventListener('click',()=>createCommunity('channel'));$('sendGroupMessageBtn')?.addEventListener('click',sendGroupMessage);$('groupMessageInput')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();sendGroupMessage();}});$('publishChannelPostBtn')?.addEventListener('click',publishChannelPost);$('refreshCreatorBtn')?.addEventListener('click',loadCreatorDashboard);$('groupConferenceBtn')?.addEventListener('click',()=>communityToast('Group conference needs an SFU media service. One-to-one calling is available now.'));$('groupManageBtn')?.addEventListener('click',manageGroupMember);$('channelManageBtn')?.addEventListener('click',manageChannelMember);$('channelLeaveBtn')?.addEventListener('click',leaveChannel);$('viewerClose')?.addEventListener('click',closeImageViewer);$('imageViewer')?.addEventListener('click',e=>{if(e.target===$('imageViewer'))closeImageViewer();});document.querySelectorAll('[data-community-tab]').forEach(btn=>btn.addEventListener('click',()=>{const groups=btn.dataset.communityTab==='groups';document.querySelectorAll('[data-community-tab]').forEach(x=>x.classList.toggle('active',x===btn));$('groupsPanel').classList.toggle('hidden',!groups);$('channelsPanel').classList.toggle('hidden',groups);}));
 async function init(){
  loadTheme();initSpeechSettings();if(!client){authMessage('Supabase connection is unavailable.',true);return;}
  const {data:{session},error}=await client.auth.getSession();if(error){authMessage(error.message,true);return;}
