@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1018">
+<title>AZi | Super Admin</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1018;--panel:#121b27;--text:#f2f4f7;--muted:#9aa8b8;--line:#263547;--gold:#d9bd83;--soft:#1a2736}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0,#27384a88,transparent 42%),var(--bg);color:var(--text);font:15px Inter,system-ui,Arial,sans-serif;min-height:100vh}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px max(18px,calc((100% - 1100px)/2));border-bottom:1px solid var(--line);background:#101925eF;position:sticky;top:0}
+.brand{font-size:25px;font-weight:900;letter-spacing:2px}.brand span{color:var(--gold)}main{max-width:1100px;margin:36px auto;padding:0 18px}.eyebrow{color:var(--gold);text-transform:uppercase;letter-spacing:2px;font-size:11px;font-weight:700}h1{margin:8px 0;font-size:clamp(26px,5vw,40px)}.muted{color:var(--muted);line-height:1.7}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-top:25px}.card{background:linear-gradient(155deg,#172332,#111a26);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 18px 48px #02060c66}.label{color:var(--muted);font-size:13px}.value{font-size:34px;font-weight:800;margin-top:10px;letter-spacing:-1px}.actions{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}.btn{border:1px solid var(--line);background:var(--soft);color:var(--text);padding:11px 16px;border-radius:11px;font-weight:650;cursor:pointer;text-decoration:none}.btn.primary{background:linear-gradient(120deg,#e0c58e,#b8945b);color:#17202a;border:0}.status{padding:13px 15px;background:#1a2736;border:1px solid var(--line);border-radius:12px;color:var(--muted);margin-top:18px}.identity{font-size:13px;color:var(--muted)}.warning{border-color:#745b34;color:#e6d1a6}.hidden{display:none!important}footer{max-width:1100px;margin:40px auto;padding:0 18px 30px;color:var(--muted);font-size:12px}@media(max-width:600px){header{padding:14px 16px}main{margin:24px auto}.value{font-size:30px}}
+</style>
+</head>
+<body>
+<header><div class="brand">AZ<span>i</span> <small style="font-size:12px;color:var(--muted);letter-spacing:1px">ADMIN</small></div><div style="display:flex;gap:8px"><a class="btn" href="./">Open AZi</a><button class="btn" id="signOut" hidden>Sign out</button></div></header>
+<main>
+<div class="eyebrow">Management console</div>
+<h1>Super Admin Dashboard</h1>
+<div class="muted">Platform overview and creator operations. Administrative data is loaded from a server-verified function.</div>
+<div id="identity" class="identity" style="margin-top:12px"></div>
+<div class="actions"><button class="btn primary" id="refresh" hidden>Refresh dashboard</button></div>
+<div id="status" class="status">Checking administrator access…</div>
+<section id="dashboard" class="grid hidden" aria-live="polite">
+<div class="card"><div class="label">Registered accounts</div><div class="value" id="users">—</div></div>
+<div class="card"><div class="label">New accounts · 7 days</div><div class="value" id="newUsers">—</div></div>
+<div class="card"><div class="label">Community posts</div><div class="value" id="posts">—</div></div>
+<div class="card"><div class="label">Published videos</div><div class="value" id="videos">—</div></div>
+<div class="card"><div class="label">Comments</div><div class="value" id="comments">—</div></div>
+<div class="card"><div class="label">Pending payout requests</div><div class="value" id="payouts">—</div></div>
+<div class="card"><div class="label">Pending creator applications</div><div class="value" id="applications">—</div></div>
+</section>
+<div id="note" class="status warning hidden">This first admin release provides verified platform statistics only. User suspension, content removal, payout approval, and role management must be implemented as separate audited server-side actions before they are enabled.</div>
+</main>
+<footer>AZi · Restricted administrator area · Never share your account password or verification codes.</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(() => {
+'use strict';
+const URL='https://vwapnekvffclveogeqkm.supabase.co';
+const KEY='sb_publishable_lrsWM95rZcWpuq1hN7a_wQ_pcQIObTV';
+const STORAGE='sb-vwapnekvffclveogeqkm-auth-token';
+const db=window.supabase.createClient(URL,KEY,{auth:{storageKey:STORAGE,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+const $=id=>document.getElementById(id);
+const setStatus=(s)=>$('status').textContent=s;
+const fmt=n=>Number(n||0).toLocaleString('en-US');
+async function loadStats(){
+ $('refresh').disabled=true;setStatus('Loading verified platform statistics…');
+ const {data,error}=await db.rpc('azi_admin_dashboard_stats');
+ if(error){setStatus('Access or data error: '+error.message);$('dashboard').classList.add('hidden');$('note').classList.add('hidden');$('refresh').disabled=false;return}
+ $('users').textContent=fmt(data.users_total);$('newUsers').textContent=fmt(data.users_new_7d);
+ $('posts').textContent=fmt(data.posts_total);$('videos').textContent=fmt(data.videos_total);
+ $('comments').textContent=fmt(data.comments_total);$('payouts').textContent=fmt(data.payout_pending);
+ $('applications').textContent=fmt(data.creator_applications_pending);
+ $('dashboard').classList.remove('hidden');$('note').classList.remove('hidden');
+ setStatus('Administrator verification passed. Statistics updated: '+new Date().toLocaleString());
+ $('refresh').disabled=false;
+}
+async function init(){
+ let {data:{session}}=await db.auth.getSession();
+ if(!session){setStatus('Sign in to AZi with the authorized administrator account, then reopen this page.');return}
+ let role=session.user?.app_metadata?.role||session.user?.app_metadata?.azi_role;
+ if(role!=='super_admin'){
+   const refreshed=await db.auth.refreshSession();
+   session=refreshed.data?.session||session;
+   role=session.user?.app_metadata?.role||session.user?.app_metadata?.azi_role;
+ }
+ if(role!=='super_admin'){setStatus('Access denied. This account is not registered as Super Admin.');return}
+ $('identity').textContent='Signed in: '+(session.user.email||'Administrator')+' · SUPER_ADMIN';
+ $('refresh').hidden=false;$('signOut').hidden=false;
+ await loadStats();
+}
+$('refresh').onclick=loadStats;
+$('signOut').onclick=async()=>{await db.auth.signOut();location.href='./'};
+db.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){location.href='./'}});
+init().catch(e=>setStatus('Could not initialize admin dashboard: '+e.message));
+})();
+</script>
+</body>
+</html>
