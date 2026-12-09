@@ -2,7 +2,7 @@
 'use strict';
 const api = () => window.AZI_MESSENGER;
 const $ = id => document.getElementById(id);
-const state = { userId:null, channels:new Map(), call:null, pc:null, localStream:null, remoteStream:null, pendingIce:[], iceServers:null, ringTimer:null, syncTimer:null, restarting:false };
+const state = { userId:null, channels:new Map(), call:null, pc:null, localStream:null, remoteStream:null, pendingIce:[], iceServers:null, iceExpiresAt:0, ringTimer:null, readyTimer:null, syncTimer:null, restarting:false };
 const STUN_ONLY = [{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}];
 const user = () => api()?.user || null;
 const db = () => api()?.client || null;
@@ -18,17 +18,17 @@ function closeOverlay(){
  $('callEnd').textContent='End call';
 }
 async function loadIce(){
- if(state.iceServers)return state.iceServers;
+ if(state.iceServers&&Date.now()<state.iceExpiresAt-60000)return state.iceServers;
  try{
   const {data,error}=await db().functions.invoke('azi-webrtc-ice');
   if(error)throw error;
   if(Array.isArray(data?.iceServers)&&data.iceServers.length){
-   state.iceServers=data.iceServers;
+   state.iceServers=data.iceServers;state.iceExpiresAt=data.credentialExpiresAt?data.credentialExpiresAt*1000:Date.now()+300000;
    if(!data.turnConfigured)console.info('AZi WebRTC: TURN is not configured; some networks may block direct calls.');
    return state.iceServers;
   }
  }catch(e){console.warn('ICE configuration unavailable; using STUN only.',e);}
- state.iceServers=STUN_ONLY;return state.iceServers;
+ state.iceServers=STUN_ONLY;state.iceExpiresAt=Date.now()+300000;return state.iceServers;
 }
 function topic(id){if(!/^[0-9a-f-]{36}$/i.test(String(id||'')))throw new Error('Invalid conversation ID.');return 'azi-call:'+id;}
 async function ensureChannel(id){
@@ -106,7 +106,7 @@ async function onReady(p){
  try{await loadIce();const pc=makePeer();const offer=await pc.createOffer();await pc.setLocalDescription(offer);await signal('call_offer',{sdp:pc.localDescription.toJSON()});setStatus('Ringing… waiting for the contact to answer.');}
  catch(e){setStatus('Could not start call: '+e.message);await finish('cancelled',false);}
 }
-async function onOffer(p){if(state.call?.role==='callee'&&p.call_id===state.call.id&&p.to===user()?.id&&p.sdp){state.call.offer=p.sdp;setStatus('Incoming call. Accept to connect.');}}
+async function onOffer(p){if(state.call?.role==='callee'&&p.call_id===state.call.id&&p.to===user()?.id&&p.sdp){if(state.readyTimer){window.clearInterval(state.readyTimer);state.readyTimer=null;}state.call.offer=p.sdp;setStatus('Incoming call. Accept to connect.');}}
 async function onAnswer(p){
  if(!state.call||state.call.role!=='caller'||p.call_id!==state.call.id||p.to!==user()?.id||!p.sdp||!state.pc)return;
  await state.pc.setRemoteDescription(p.sdp);await flushIce();setStatus('Answer received. Connecting…');
@@ -132,13 +132,13 @@ async function restart(force=false){
 function ringTimeout(){
  clearRing();state.ringTimer=window.setTimeout(()=>{if(state.call?.status==='ringing')finish('missed',false);},45000);
 }
-function clearRing(){if(state.ringTimer)window.clearTimeout(state.ringTimer);state.ringTimer=null;}
+function clearRing(){if(state.ringTimer)window.clearTimeout(state.ringTimer);if(state.readyTimer)window.clearInterval(state.readyTimer);state.ringTimer=null;state.readyTimer=null;}
 async function onCallRow(payload){
  const row=payload?.new||payload?.old,u=user();if(!row||!u)return;
  if(payload.eventType==='INSERT'&&row.callee_id===u.id&&row.status==='ringing'){
   if(state.call){if(state.call.id!==row.id){try{const ch=await ensureChannel(row.conversation_id);await ch.send({type:'broadcast',event:'call_busy',payload:{call_id:row.id,conversation_id:row.conversation_id,from:u.id,to:row.caller_id}});}catch(e){console.warn('Could not send busy signal:',e);}}return;}
   state.call={...row,role:'callee',phase:'ringing'};
-  try{await ensureChannel(row.conversation_id);overlay('Incoming '+row.call_type+' call','Incoming call from your AZi contact.',true,row.call_type);await signal('call_ready');ringTimeout();}
+  try{await ensureChannel(row.conversation_id);overlay('Incoming '+row.call_type+' call','Incoming call from your AZi contact.',true,row.call_type);await signal('call_ready');state.readyTimer=window.setInterval(()=>{if(state.call?.role==='callee'&&state.call.status==='ringing')signal('call_ready').catch(()=>{});else{window.clearInterval(state.readyTimer);state.readyTimer=null;}},1400);ringTimeout();}
   catch(e){setStatus('Incoming call could not connect: '+e.message);await finish('missed',false);}
   return;
  }
