@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 const channels=new Map();
-let localStream=null,remoteStream=null,pc=null,pendingIce=[],ringTimer=null,readyTimer=null,iceServers=null,restarting=false;
+let localStream=null,remoteStream=null,remoteElement=null,pc=null,pendingIce=[],ringTimer=null,readyTimer=null,iceServers=null,restarting=false;
 const STUN=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}];
 const el=id=>document.getElementById(id);
 function status(s){el('callState').textContent=s;}
@@ -49,13 +49,17 @@ function makePeer(){
  if(localStream){localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));if(activeCall.call_type==='video'){el('localCallVideo').srcObject=localStream;el('localCallVideo').style.display='block';}}
  pc.onicecandidate=e=>{if(e.candidate&&activeCall?.id===id)send('ice_candidate',{candidate:e.candidate.toJSON()}).catch(err=>status(err.message));};
  pc.ontrack=e=>{
-  const stream=e.streams?.[0]||remoteStream;if(!e.streams?.[0]&&!remoteStream.getTracks().some(t=>t.id===e.track.id))remoteStream.addTrack(e.track);
-  const node=document.createElement(activeCall?.call_type==='video'?'video':'audio');
-  node.autoplay=true;node.playsInline=true;node.srcObject=stream;node.style.display='block';
-  if(node.tagName==='VIDEO'){node.style.width='100%';node.style.maxHeight='320px';node.style.minHeight='180px';node.style.objectFit='contain';node.style.borderRadius='12px';}
-  else{node.controls=true;node.style.width='min(100%,320px)';node.style.height='42px';}
-  el('remoteCallMedia').replaceChildren(node);
-  node.play().catch(()=>status('برای شنیدن صدا، دکمه «فعال‌سازی صدا و تصویر» را بزنید.'));
+  if(!e.streams?.[0]&&!remoteStream.getTracks().some(t=>t.id===e.track.id))remoteStream.addTrack(e.track);
+  const stream=e.streams?.[0]||remoteStream;
+  if(!remoteElement){
+   remoteElement=document.createElement(activeCall?.call_type==='video'?'video':'audio');
+   remoteElement.autoplay=true;remoteElement.playsInline=true;remoteElement.style.display='block';
+   if(remoteElement.tagName==='VIDEO'){remoteElement.style.width='100%';remoteElement.style.maxHeight='320px';remoteElement.style.minHeight='180px';remoteElement.style.objectFit='contain';remoteElement.style.borderRadius='12px';}
+   else{remoteElement.controls=true;remoteElement.style.width='min(100%,320px)';remoteElement.style.height='42px';}
+   el('remoteCallMedia').replaceChildren(remoteElement);
+  }
+  remoteElement.srcObject=stream;
+  remoteElement.play().catch(()=>status('برای شنیدن صدا، دکمه «فعال‌سازی صدا و تصویر» را بزنید.'));
  };
  pc.onconnectionstatechange=()=>{
   if(pc!==activeRoom||activeCall?.id!==id)return;
@@ -141,7 +145,7 @@ async function updateStatus(next){
 async function cleanup(){
  clearRing();stopRingtone();const old=pc;pc=null;activeRoom=null;callConnecting=false;
  if(old){old.ontrack=null;old.onicecandidate=null;try{old.close()}catch{}}
- if(localStream)localStream.getTracks().forEach(t=>t.stop());localStream=null;remoteStream=null;pendingIce=[];restarting=false;
+ if(localStream)localStream.getTracks().forEach(t=>t.stop());localStream=null;remoteStream=null;remoteElement=null;pendingIce=[];restarting=false;
  el('localCallVideo').pause();el('localCallVideo').srcObject=null;el('localCallVideo').style.display='none';el('remoteCallMedia').replaceChildren();
  el('incomingCallActions').classList.add('hidden');el('activeCallActions').classList.add('hidden');overlay(false);activeCall=null;
 }
