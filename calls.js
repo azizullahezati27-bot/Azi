@@ -1,12 +1,12 @@
 (() => {
 'use strict';
 const channels=new Map();
-let localStream=null,remoteStream=null,pc=null,pendingIce=[],ringTimer=null,iceServers=null,restarting=false;
+let localStream=null,remoteStream=null,pc=null,pendingIce=[],ringTimer=null,readyTimer=null,iceServers=null,restarting=false;
 const STUN=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}];
 const el=id=>document.getElementById(id);
 function status(s){el('callState').textContent=s;}
 function overlay(show){el('callOverlay').classList.toggle('hidden',!show);}
-function clearRing(){if(ringTimer)clearTimeout(ringTimer);ringTimer=null;}
+function clearRing(){if(ringTimer)clearTimeout(ringTimer);ringTimer=null;if(readyTimer){clearInterval(readyTimer);readyTimer=null;}}
 function ring(){clearRing();ringTimer=setTimeout(()=>{if(activeCall?.status==='ringing')finish(true,'Call was unanswered','missed');},45000);}
 async function getIce(){
  if(iceServers)return iceServers;
@@ -75,7 +75,7 @@ async function onReady(p){
  try{await getIce();const peer=makePeer();const offer=await peer.createOffer();await peer.setLocalDescription(offer);await send('call_offer',{sdp:peer.localDescription.toJSON()});status('در انتظار پاسخ کاربر…');}
  catch(e){toast('شروع تماس ناموفق بود: '+e.message);await finish(true,'', 'cancelled');}
 }
-async function onOffer(p){if(activeCall?._role==='callee'&&p.call_id===activeCall.id&&p.to===user?.id&&p.sdp){activeCall._offer=p.sdp;status('تماس ورودی؛ برای اتصال پاسخ دهید.');}}
+async function onOffer(p){if(activeCall?._role==='callee'&&p.call_id===activeCall.id&&p.to===user?.id&&p.sdp){activeCall._offer=p.sdp;if(readyTimer){clearInterval(readyTimer);readyTimer=null;}status('تماس ورودی؛ برای اتصال پاسخ دهید.');}}
 async function onAnswer(p){if(!activeCall||activeCall._role!=='caller'||p.call_id!==activeCall.id||p.to!==user?.id||!p.sdp||!pc)return;await pc.setRemoteDescription(p.sdp);await flushIce();status('پاسخ دریافت شد؛ در حال اتصال…');}
 async function onDecline(p){if(activeCall&&p.call_id===activeCall.id&&p.to===user?.id){stopRingtone();await cleanup();toast('تماس رد شد.');}}
 async function onEnd(p){if(activeCall&&p.call_id===activeCall.id&&p.to===user?.id){await cleanup();toast('تماس پایان یافت.');}}
@@ -93,7 +93,7 @@ async function onIncoming(row){
  if(!row?.conversation_id){toast('این تماس قدیمی است و کانال خصوصی ندارد.');return;}
  if(activeCall){if(activeCall.id!==row.id){try{const ch=await ensureChannel(row.conversation_id);await ch.send({type:'broadcast',event:'call_busy',payload:{call_id:row.id,conversation_id:row.conversation_id,from:user.id,to:row.caller_id}})}catch(e){console.warn(e)}}return;}
  activeCall={...row,_role:'callee'};stopRingtone();
- try{await ensureChannel(row.conversation_id);el('callTitle').textContent=row.call_type==='video'?'تماس تصویری ورودی':'تماس صوتی ورودی';status('تماس ورودی از کاربر AZi');el('incomingCallActions').classList.remove('hidden');el('activeCallActions').classList.add('hidden');el('localCallVideo').style.display='none';el('remoteCallMedia').innerHTML='<span style="color:#fff">تماس ورودی از کاربر AZi</span>';overlay(true);startRingtone();ring();}
+ try{await ensureChannel(row.conversation_id);el('callTitle').textContent=row.call_type==='video'?'تماس تصویری ورودی':'تماس صوتی ورودی';status('تماس ورودی از کاربر AZi');el('incomingCallActions').classList.remove('hidden');el('activeCallActions').classList.add('hidden');el('toggleCallCamera').style.display=row.call_type==='video'?'inline-flex':'none';el('localCallVideo').style.display='none';el('remoteCallMedia').innerHTML='<span style="color:#fff">تماس ورودی از کاربر AZi</span>';overlay(true);startRingtone();ring();send('call_ready').catch(e=>console.warn(e));readyTimer=setInterval(()=>{if(activeCall?._role==='callee'&&activeCall.status==='ringing')send('call_ready').catch(()=>{});else{clearInterval(readyTimer);readyTimer=null;}},1400);}
  catch(e){status('تماس ورودی وصل نشد: '+e.message);await finish(true,'','missed');}
 }
 async function onCallRow(payload){
@@ -111,7 +111,7 @@ async function start(type){
  if(!['audio','video'].includes(type))return;
  try{
   el('callTitle').textContent=type==='video'?'تماس تصویری':'تماس صوتی';status('درخواست اجازهٔ میکروفون/کمره…');el('incomingCallActions').classList.add('hidden');el('activeCallActions').classList.add('hidden');el('localCallVideo').style.display='none';el('remoteCallMedia').innerHTML='<span style="color:#fff">در حال برقراری تماس…</span>';overlay(true);
-  const [stream]=await Promise.all([media(type),getIce()]);localStream=stream;
+  const [stream]=await Promise.all([media(type),getIce()]);localStream=stream;el('toggleCallCamera').style.display=type==='video'?'inline-flex':'none';
   const {data:conversationId,error:conversationError}=await db.rpc('open_direct_conversation',{target_user:activeChatId});
   if(conversationError||!conversationId)throw conversationError||new Error('گفتگوی خصوصی پیدا نشد.');
   await ensureChannel(conversationId);
@@ -125,7 +125,7 @@ async function accept(){
  if(!activeCall||activeCall._role!=='callee'||activeCall.status!=='ringing')return;
  try{
   stopRingtone();clearRing();status('درخواست اجازهٔ میکروفون/کمره…');
-  const [stream]=await Promise.all([media(activeCall.call_type),getIce()]);localStream=stream;
+  const [stream]=await Promise.all([media(activeCall.call_type),getIce()]);localStream=stream;el('toggleCallCamera').style.display=activeCall.call_type==='video'?'inline-flex':'none';
   const {data,error}=await db.from('azi_app_calls').update({status:'accepted',accepted_at:new Date().toISOString()}).eq('id',activeCall.id).eq('status','ringing').select('*').maybeSingle();
   if(error)throw error;if(!data)throw new Error('تماس دیگر در دسترس نیست.');activeCall={...data,_role:'callee',_offer:activeCall._offer};
   const peer=makePeer();if(!activeCall._offer)await new Promise((resolve,reject)=>{const timeout=setTimeout(()=>{clearInterval(check);reject(new Error('پیشنهاد تماس دریافت نشد.'))},12000);const check=setInterval(()=>{if(activeCall?._offer){clearTimeout(timeout);clearInterval(check);resolve(true)}},150)});
