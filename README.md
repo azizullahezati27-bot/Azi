@@ -25,7 +25,8 @@ After GitHub Pages is enabled for the `main` branch with `/(root)`, open:
 AZi currently uses the existing Supabase project configured for this account:
 
 - Project ref: `vwapnekvffclveogeqkm`
-- AZi app tables: `azi_app_profiles`, `azi_app_posts`, `azi_app_comments`, `azi_app_post_likes`
+- AZi app tables: `azi_app_profiles`, `azi_app_posts`, `azi_app_comments`, `azi_app_post_likes`, `azi_app_calls`
+- Private conversation membership: `direct_conversations`; platform private messages: `azi_app_messages`
 - Storage bucket: `azi-app-media`
 
 AZi's application data is separated by table and storage-bucket names. Existing AZI-wish tables and records were not deleted or renamed. **Supabase Auth is project-wide**, so accounts registered in another app using this exact Supabase project may share the same authentication identity. AZi's profile and social content remain in its own `azi_app_*` tables.
@@ -42,9 +43,15 @@ AZi's application data is separated by table and storage-bucket names. Existing 
 
 The migration `supabase/migrations/20261209130000_azi_social_activity_notifications.sql` adds secure database-triggered notifications to the existing `azi_notifications` table and enables Supabase Realtime delivery. The app reads only the signed-in user's notifications and supports marking them as read.
 
+## Private messaging and WebRTC calls
+
+The main AZi platform includes private one-to-one messages and audio/video call controls. Calls use WebRTC peer connections and private Supabase Realtime Broadcast channels named `azi-call:<conversation-id>`. A call creates or reuses the matching `direct_conversations` row so channel authorization is limited to the two members. Call status is stored in `azi_app_calls`; SDP offers/answers and ICE candidates are sent only through the private Realtime channel.
+
+The authenticated `azi-webrtc-ice` Edge Function returns public STUN configuration and can issue one-hour TURN credentials for a Coturn-compatible service. Configure `TURN_URLS` and `TURN_SHARED_SECRET` as Edge Function secrets to enable TURN. Never put the shared secret in browser code or GitHub. Without TURN, direct calls may fail on restrictive NAT/firewall networks. HTTPS and microphone/camera permission are required.
+
 ## Not yet included
 
-This web version does not currently provide SMS/phone-number authentication, private messaging, voice/video calls, live streaming, push notifications, a native Android APK, or a moderation/admin console. These require additional providers, server-side workflows, and testing before production release.
+SMS/phone-number authentication, live streaming, end-to-end encryption, and a signed public Android/iOS release are not included. Debug mobile builds and online call flows still require two-account, two-device testing before public release.
 
 ## Local development
 

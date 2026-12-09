@@ -6,6 +6,14 @@ const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_lrsWM95rZcWpuq1hN7a_wQ_pcQIObTV
 const SHARED_AUTH_STORAGE_KEY = 'sb-vwapnekvffclveogeqkm-auth-token';
 const client = window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, { auth: { storageKey: SHARED_AUTH_STORAGE_KEY, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }) : null;
 const state = { user:null, conversations:[], activeConversationId:null, activePeer:null, realtime:null, searchTimer:null, call:null, callRoom:null, callJoining:false, callMuted:false, callCamera:false, callPollTimer:null, callReconnectAt:0 };
+window.AZI_MESSENGER = {
+ get client(){return client;},
+ get user(){return state.user;},
+ get conversations(){return state.conversations;},
+ get activeConversationId(){return state.activeConversationId;},
+ get activePeer(){return state.activePeer;},
+ toast(message){toast(message);}
+};
 const toast = message => { const el=$('toast'); if(!el)return; el.textContent=message; el.classList.add('show'); clearTimeout(toast.timer); toast.timer=setTimeout(()=>el.classList.remove('show'),2800); };
 function authMessage(message,isError=false){$('authMessage').textContent=message;$('authMessage').style.color=isError?'#e58d99':'var(--accent2)';}
 function showApp(user){state.user=user;$('authScreen').hidden=true;document.querySelector('.app-shell').classList.remove('hidden');$('accountBtn').textContent=(user.user_metadata?.display_name||user.email||user.phone||'A').trim()[0].toUpperCase();loadTheme();startRealtime();}
@@ -101,33 +109,8 @@ async function startDirectConversation(profile){
  }catch(error){toast('Could not create conversation: '+error.message);}
 }
 function stopRealtime(){if(state.realtime&&client){client.removeChannel(state.realtime);state.realtime=null;}}
-function startCallPolling(){if(state.callPollTimer||!client||!state.user)return;state.callPollTimer=setInterval(pollCallState,2200);void pollCallState();}
-function stopCallPolling(){if(state.callPollTimer){clearInterval(state.callPollTimer);state.callPollTimer=null;}}
-async function pollCallState(){
- if(!client||!state.user)return;
- try{
-  if(state.call){
-   const {data,error}=await client.from('azi_app_calls').select('*').eq('id',state.call.id).maybeSingle();
-   if(error)throw error;
-   if(!data){await cleanupGaopCall(true);return;}
-   const previousStatus=state.call.status;
-   state.call={...state.call,...data};
-   if(data.status==='ringing'&&Date.now()-new Date(data.created_at).getTime()>60000){
-    const {error:updateError}=await client.from('azi_app_calls').update({status:'missed',ended_at:new Date().toISOString()}).eq('id',data.id).eq('status','ringing');
-    if(updateError)throw updateError;
-    await handleCallRealtime({eventType:'UPDATE',new:{...data,status:'missed'}});return;
-   }
-   if(data.status!==previousStatus)await handleCallRealtime({eventType:'UPDATE',new:data});
-   else if(data.status==='accepted'&&!state.callRoom&&!state.callJoining&&Date.now()-state.callReconnectAt>8000)await joinGaopCall();
-   return;
-  }
-  const cutoff=new Date(Date.now()-60000).toISOString();
-  const {data,error}=await client.from('azi_app_calls').select('*').eq('callee_id',state.user.id).eq('status','ringing').gte('created_at',cutoff).order('created_at',{ascending:false}).limit(1).maybeSingle();
-  if(error)throw error;
-  if(data)await handleCallRealtime({eventType:'INSERT',new:data});
- }catch(error){console.warn('AZi call polling failed',error);}
-}
-function startRealtime(){if(!client||!state.user||state.realtime)return;state.realtime=client.channel('gaop-user-inbox').on('postgres_changes',{event:'INSERT',schema:'public',table:'direct_messages'},payload=>{loadConversations();if(payload.new.conversation_id===state.activeConversationId)renderMessage(payload.new);}).on('postgres_changes',{event:'INSERT',schema:'public',table:'direct_message_media'},payload=>{if(payload.new.conversation_id===state.activeConversationId)renderMedia(payload.new);loadConversations();}).on('postgres_changes',{event:'*',schema:'public',table:'azi_app_calls'},payload=>handleCallRealtime(payload)).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){toast('Live messaging disconnected. Call checks will continue through a fallback route.');}});startCallPolling();}
+function stopCallPolling(){window.AZI_CALLS?.stop();}
+function startRealtime(){if(!client||!state.user||state.realtime)return;state.realtime=client.channel('gaop-user-inbox').on('postgres_changes',{event:'INSERT',schema:'public',table:'direct_messages'},payload=>{loadConversations();if(payload.new.conversation_id===state.activeConversationId)renderMessage(payload.new);}).on('postgres_changes',{event:'INSERT',schema:'public',table:'direct_message_media'},payload=>{if(payload.new.conversation_id===state.activeConversationId)renderMedia(payload.new);loadConversations();}).on('postgres_changes',{event:'*',schema:'public',table:'azi_app_calls'},payload=>window.AZI_CALLS?.onCallRow(payload)).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){toast('Live messaging disconnected. Call checks will continue through a fallback route.');}});}
 function renderMessage(message){
  const area=$('messagesArea');if(area.querySelector('[data-message-id="'+message.id+'"]'))return;
  const node=document.createElement('div');node.className='message-bubble'+(message.sender_id===state.user.id?' mine':'');node.dataset.messageId=message.id;
@@ -222,146 +205,12 @@ async function toggleRecording(){
  try{recordStream=await navigator.mediaDevices.getUserMedia({audio:true});recordChunks=[];recorder=new MediaRecorder(recordStream);recorder.ondataavailable=e=>{if(e.data.size)recordChunks.push(e.data);};recorder.onstop=async()=>{const blob=new Blob(recordChunks,{type:recorder.mimeType||'audio/webm'});recordStream?.getTracks().forEach(t=>t.stop());if(blob.size){const audioFile=new File([blob],'voice-'+Date.now()+'.webm',{type:blob.type||'audio/webm'});await uploadMedia(audioFile,'audio');}};recorder.start();$('recordBtn').classList.add('recording');$('recordBtn').textContent='■';}catch(e){toast('Microphone permission was not granted.');}
 }
 
-function showCallOverlay(title,status,canAnswer=false){
- $('callTitle').textContent=title;$('callStatus').textContent=status;$('callAccept').hidden=!canAnswer;
- $('callCamera').hidden=state.call?.call_type!=='video';$('callOverlay').hidden=false;
-}
-function closeCallOverlay(){ $('callOverlay').hidden=true;$('callRemoteStage').innerHTML=''; }
-async function getCallPeerName(call){
- const peerId=call.caller_id===state.user.id?call.callee_id:call.caller_id;
- const {data}=await client.from('profiles').select('display_name,username').eq('id',peerId).maybeSingle();
- return data?.display_name||data?.username||'Contact';
-}
-async function startGaopCall(type){
- if(!state.user||!state.activeConversationId||!state.activePeer){toast('Open a conversation first.');return;}
- if(state.call){toast('A call is already in progress.');return;}
- const calleeId=state.conversations.find(c=>c.id===state.activeConversationId)?.peer?.id;
- if(!calleeId){toast('Contact ID not found. Refresh the list.');return;}
- try{
-  const {data,error}=await client.from('azi_app_calls').insert({conversation_id:state.activeConversationId,caller_id:state.user.id,callee_id:calleeId,call_type:type,status:'ringing'}).select('*').single();
-  if(error)throw error;state.call=data;showCallOverlay(type==='video'?'Video call':'Audio call','Calling '+(state.activePeer.display_name||state.activePeer.username)+'…');
- }catch(error){toast('Could not start call: '+(error.message||'Unknown error'));}
-}
-async function handleCallRealtime(payload){
- const row=payload.new||payload.old;if(!row||!state.user)return;
- if(row.caller_id!==state.user.id&&row.callee_id!==state.user.id)return;
- if(payload.eventType==='INSERT'&&row.callee_id===state.user.id&&row.status==='ringing'&&!state.call){
-  state.call=row;const peer=await getCallPeerName(row);
-  showCallOverlay(row.call_type==='video'?'Incoming video call':'Incoming audio call','Call from '+peer,true);return;
- }
- if(!state.call||row.id!==state.call.id)return;
- state.call={...state.call,...row};
- if(row.status==='accepted'){ $('callAccept').hidden=true;$('callStatus').textContent='Connecting securely...';await joinGaopCall();}
- else if(['rejected','cancelled','ended','missed'].includes(row.status)){
-  toast(row.status==='rejected'?'Call declined.':row.status==='missed'?'Call was unanswered.':'Call ended.');
-  await cleanupGaopCall(true);
- }
-}
-async function acceptGaopCall(){
- if(!state.call)return;
- if(state.call.status!=='accepted'){
-  const {data,error}=await client.from('azi_app_calls').update({status:'accepted',accepted_at:new Date().toISOString()}).eq('id',state.call.id).eq('status','ringing').select('*').maybeSingle();
-  if(error){toast('Could not accept call: '+error.message);return;}
-  if(!data){toast('This call is no longer ringing. Refresh its status.');return;}
-  state.call={...state.call,...data};
- }
- $('callAccept').hidden=true;$('callStatus').textContent='Joining call room...';
- await joinGaopCall();
-}
-async function getLiveKitClient(){return await import('https://esm.sh/livekit-client@2.26.2');}
-function normalizeLiveKitServerUrl(value){const raw=String(value||'').trim();if(!raw)throw new Error('Call server URL is missing.');const candidate=/^https?:\/\//i.test(raw)?raw.replace(/^http:/i,'ws:').replace(/^https:/i,'wss:'):(/^(wss?|https?):\/\//i.test(raw)?raw:'wss://'+raw);const parsed=new URL(candidate);if(!['ws:','wss:'].includes(parsed.protocol)||!parsed.hostname)throw new Error('Call server URL is invalid.');return parsed.toString().replace(/\/$/,'');}
-async function joinGaopCall(){
- if(state.callJoining||!state.call||state.callRoom)return;
- if(state.call.status!=='accepted'){toast('Accept the call first.');return;}
- state.callJoining=true;state.callReconnectAt=Date.now();$('callAccept').hidden=true;$('callStatus').textContent='Connecting to secure room...';
- let room=null;
- try{
-  const LiveKit=await getLiveKitClient();
-  if(!LiveKit?.Room||!LiveKit?.RoomEvent)throw new Error('LiveKit library did not load. Refresh the page and try again.');
-  const {data,error}=await client.functions.invoke('azi-app-call-token',{body:{callId:state.call.id}});
-  if(error)throw new Error('Requesting call room token: '+(error.message||'Failed'));
-  if(!data?.serverUrl||!data?.token||!data?.roomName)throw new Error(data?.error||'Call room information is incomplete.');
-  room=new LiveKit.Room({adaptiveStream:true,dynacast:true});
-  state.callRoom=room;
-  room.on(LiveKit.RoomEvent.ConnectionStateChanged,(connectionState)=>{
-   if(state.callRoom!==room)return;
-   if(connectionState==='connecting')$('callStatus').textContent='Connecting to room...';
-   if(connectionState==='reconnecting')$('callStatus').textContent='Connection is unstable. Reconnecting...';
-   if(connectionState==='connected')$('callStatus').textContent='Joined the call room. Waiting for the contact...';
-  });
-  room.on(LiveKit.RoomEvent.Reconnecting,()=>{$('callStatus').textContent='Network is unstable. Reconnecting the call...';});
-  room.on(LiveKit.RoomEvent.Reconnected,()=>{$('callStatus').textContent='Call connection restored.';});
-  room.on(LiveKit.RoomEvent.ParticipantConnected,()=>{$('callStatus').textContent='Call connected';});
-  room.on(LiveKit.RoomEvent.TrackSubscribed,(track,publication,participant)=>{
-   const el=track.attach();el.dataset.callTrack='remote';
-   el.className=track.kind===LiveKit.Track.Kind.Video?'call-video':'call-audio';
-   if(track.kind===LiveKit.Track.Kind.Audio){el.autoplay=true;el.playsInline=true;el.muted=false;el.volume=1;}
-   $('callRemoteStage').appendChild(el);
-   el.play?.().catch(()=>{$('callStatus').textContent='Select Enable Audio to hear sound.';});
-   $('callStatus').textContent='Call connected';
-  });
-  room.on(LiveKit.RoomEvent.TrackUnsubscribed,(track)=>track.detach().forEach(el=>el.remove()));
-  room.on(LiveKit.RoomEvent.Disconnected,(reason)=>{
-   if(state.callRoom!==room||!state.call)return;
-   state.callRoom=null;
-   $('callStatus').textContent='Room connection lost. Automatic reconnection is continuing.';
-   $('callAccept').textContent='Retry';
-   $('callAccept').hidden=false;
-   if(reason)console.warn('AZi LiveKit disconnected:',reason);
-  });
-  await room.connect(normalizeLiveKitServerUrl(data.serverUrl),data.token,{autoSubscribe:true,maxRetries:2,websocketTimeout:30000,peerConnectionTimeout:30000});
-  await room.startAudio().catch(()=>{});
-  if(state.call.call_type==='video'){
-   await room.localParticipant.setCameraEnabled(true);
-   state.callCamera=true;$('callCamera').textContent='Camera off';
-   const pub=[...room.localParticipant.videoTrackPublications.values()].find(x=>x.track);
-   if(pub?.track){const local=pub.track.attach();local.muted=true;local.className='call-video local';local.dataset.callTrack='local';$('callRemoteStage').appendChild(local);}
-  }
-  await room.localParticipant.setMicrophoneEnabled(true);
-  state.callMuted=false;$('callMute').textContent='Muted';
-  $('callStatus').textContent=room.remoteParticipants.size?'Call connected':'Joined the room. Waiting for the contact...';
- }catch(error){
-  console.error('AZi LiveKit room connection failed:',error);
-  if(room){if(state.callRoom===room)state.callRoom=null;try{await room.disconnect();}catch{}}
-  const reason=error?.message||String(error)||'Unknown error';
-  $('callStatus').textContent='Connection failed: '+reason;
-  $('callAccept').textContent='Retry';
-  $('callAccept').hidden=false;
-  toast('Could not connect to call room: '+reason);
- }finally{state.callJoining=false;}
-}
-async function enableCallAudio(){
- if(!state.callRoom)return;
- try{
-  await state.callRoom.startAudio();
-  const elements=$('callRemoteStage').querySelectorAll('audio,video');
-  for(const el of elements){if(el.tagName==='AUDIO'){el.muted=false;el.volume=1;}await el.play().catch(()=>{});}
-  $('callStatus').textContent='Call audio enabled.';
- }catch(error){toast('Could not enable audio: '+(error.message||error));}
-}
-async function toggleCallMute(){
- if(!state.callRoom)return;
- state.callMuted=!state.callMuted;await state.callRoom.localParticipant.setMicrophoneEnabled(!state.callMuted);
- $('callMute').textContent=state.callMuted?'Enable audio':'Muted';
-}
-async function toggleCallCamera(){
- if(!state.callRoom)return;
- state.callCamera=!state.callCamera;await state.callRoom.localParticipant.setCameraEnabled(state.callCamera);
- $('callCamera').textContent=state.callCamera?'Camera off':'Turn on camera';
-}
-async function cleanupGaopCall(clearRecord=true){
- const room=state.callRoom;state.callRoom=null;
- if(room){try{await room.disconnect();}catch{}}
- state.callJoining=false;state.callMuted=false;state.callCamera=false;closeCallOverlay();
- if(clearRecord)state.call=null;
-}
-async function endGaopCall(){
- const call=state.call;if(!call){await cleanupGaopCall();return;}
- const nextStatus=call.status==='ringing'?(call.caller_id===state.user.id?'cancelled':'rejected'):'ended';
- const {error}=await client.from('azi_app_calls').update({status:nextStatus,ended_at:new Date().toISOString()}).eq('id',call.id).in('status',['ringing','accepted']);
- if(error)toast('Could not register call end on the server: '+error.message);
- await cleanupGaopCall();
-}
+function startGaopCall(type){window.AZI_CALLS?.start(type);}
+function acceptGaopCall(){window.AZI_CALLS?.accept();}
+function enableCallAudio(){window.AZI_CALLS?.enableAudio();}
+function toggleCallMute(){window.AZI_CALLS?.toggleMute();}
+function toggleCallCamera(){window.AZI_CALLS?.toggleCamera();}
+function endGaopCall(){window.AZI_CALLS?.end();}
 
 function shareLocation(){if(!navigator.geolocation){toast('Location sharing is not supported.');return;}navigator.geolocation.getCurrentPosition(pos=>{const url='https://maps.google.com/?q='+pos.coords.latitude.toFixed(5)+','+pos.coords.longitude.toFixed(5);$('messageInput').value=url;toast('Location link added to the message box. Press Send to share it.');},()=>toast('Location permission was denied or location could not be retrieved.'),{enableHighAccuracy:true,timeout:12000});}
 function applyAccent(color,save=true){if(!/^#[0-9a-f]{6}$/i.test(color))return;document.documentElement.style.setProperty('--accent',color);document.documentElement.style.setProperty('--accent2',color);document.documentElement.style.setProperty('--accent-rgb',color);const picker=$('accentPicker');if(picker)picker.value=color;const preset=$('palettePreset');if(preset)preset.value=['#b6a078','#537f70','#647c9b','#987b9d','#b87872'].includes(color.toLowerCase())?color.toLowerCase():'';if(save)localStorage.setItem('azi-messenger-accent',color);}
