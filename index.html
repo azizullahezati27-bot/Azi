@@ -15,11 +15,11 @@ button,input,textarea{font:inherit}button{cursor:pointer}.top{height:68px;backgr
 </style>
 </head>
 <body>
-<header class="top"><div class="brand">AZ<i>i</i></div><input id="search" class="search" placeholder="جست‌وجو در AZi..." aria-label="جست‌وجو"><div class="top-actions"><a class="iconbtn" href="https://azizullahezati27-bot.github.io/Azi/messenger/" title="بازکردن پیام‌رسان AZi Messenger" aria-label="بازکردن پیام‌رسان AZi Messenger" style="display:grid;place-items:center;text-decoration:none">✉</a><button class="iconbtn" id="contactsQuickButton" type="button" title="مخاطبین" aria-label="مخاطبین">♧</button><span id="accountLabel" class="account-pill">مهمان</span><button class="iconbtn" id="theme" title="حالت شب و روز" aria-label="حالت شب و روز">◐</button></div></header>
+<header class="top"><div class="brand">AZ<i>i</i></div><input id="search" class="search" placeholder="جست‌وجو در AZi..." aria-label="جست‌وجو"><div class="top-actions"><a class="iconbtn" id="messengerQuickLink" href="#messages" title="پیام‌رسان AZi" aria-label="پیام‌رسان AZi" style="display:grid;place-items:center;text-decoration:none">✉</a><button class="iconbtn" id="contactsQuickButton" type="button" title="مخاطبین" aria-label="مخاطبین">♧</button><span id="accountLabel" class="account-pill">مهمان</span><button class="iconbtn" id="theme" title="حالت شب و روز" aria-label="حالت شب و روز">◐</button></div></header>
 <div class="layout">
 <aside class="left panel side">
 <div class="profile-mini"><label class="avatar" id="sideAvatar" for="avatarFile" title="تغییر عکس پروفایل" style="cursor:pointer">A</label><input id="avatarFile" type="file" accept="image/jpeg,image/png,image/webp" hidden disabled><div><b id="sideName">مهمان AZi</b><div class="muted" id="sideState">برای نشر وارد شوید</div></div></div>
-<div class="nav active" data-filter="all"><b>⌂</b> خانه</div><div class="nav" data-filter="contacts"><b>♧</b> مخاطبین</div><div class="nav" data-filter="messages"><b>✉</b> پیام‌های خصوصی</div><a class="nav" href="https://azizullahezati27-bot.github.io/Azi/messenger/" title="ورود مستقیم به پیام‌رسان مستقل AZi Messenger" style="text-decoration:none"><b>↗</b> پیام‌رسان AZi Messenger</a><div class="nav" data-filter="following"><b>♧</b> دنبال‌شوندگان من</div><div class="nav" data-filter="photos"><b>▧</b> عکس‌ها</div><div class="nav" data-filter="saved"><b>☆</b> ذخیره‌شده‌ها</div><div class="nav" data-filter="profile"><b>♙</b> پروفایل من</div>
+<div class="nav active" data-filter="all"><b>⌂</b> خانه</div><div class="nav" data-filter="contacts"><b>♧</b> مخاطبین</div><div class="nav" data-filter="messages"><b>✉</b> پیام‌های خصوصی</div><a class="nav" href="#messages" data-filter="messages" title="پیام‌رسان یکپارچه AZi" style="text-decoration:none"><b>✉</b> پیام‌رسان AZi</a><div class="nav" data-filter="following"><b>♧</b> دنبال‌شوندگان من</div><div class="nav" data-filter="photos"><b>▧</b> عکس‌ها</div><div class="nav" data-filter="saved"><b>☆</b> ذخیره‌شده‌ها</div><div class="nav" data-filter="profile"><b>♙</b> پروفایل من</div>
 <div class="section-title">حساب</div><div class="nav" id="editProfile" style="display:none"><b>✎</b> ویرایش پروفایل</div><div class="nav" id="signOut" style="display:none"><b>⇥</b> خروج از حساب</div><div class="nav" id="about"><b>ⓘ</b> درباره AZi</div>
 </aside>
 <main class="main">
@@ -67,7 +67,7 @@ const SHARED_AUTH_STORAGE_KEY='sb-vwapnekvffclveogeqkm-auth-token';
 const db=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{storageKey:SHARED_AUTH_STORAGE_KEY,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id);
 let user=null,profile=null,posts=[],photoFile=null,filter='all',authMode='login',busy=false,followingIds=new Set(),activeChatId=null,messageRows=[],messageChannel=null,voiceRecorder=null,voiceChunks=[],activeCall=null,activeRoom=null,callChannel=null,callInboxChannel=null,callMicOn=true,callCameraOn=true,callConnecting=false;
-let ringtoneTimer=null,ringtoneContext=null;
+let ringtoneTimer=null,ringtoneContext=null,callPollTimer=null,callPollBusy=false;
 window.addEventListener('offline',()=>{if(activeCall)$('callState').textContent='اینترنت قطع شد؛ پس از بازگشت شبکه اتصال دوباره برقرار می‌شود.'});
 window.addEventListener('online',()=>{if(activeCall)$('callState').textContent='اینترنت برگشت؛ LiveKit در حال بازیابی ارتباط است…'});
 let saved=new Set(JSON.parse(localStorage.getItem('azi_saved')||'[]'));
@@ -213,9 +213,51 @@ $('startAudioCall').onclick=()=>startCall('audio');$('startVideoCall').onclick=(
 $('enableCallAudio').onclick=async()=>{if(!activeRoom)return;try{await activeRoom.startAudio();await activeRoom.startVideo().catch(()=>{});const media=$('remoteCallMedia').querySelectorAll('audio,video');for(const el of media){if(el.tagName==='AUDIO'){el.muted=false;el.volume=1}await el.play().catch(()=>{})}$('callState').textContent='پخش رسانه فعال شد؛ اگر رسانه نمی‌آید، بررسی مجوز دستگاه لازم است'}catch(e){toast('فعال‌سازی رسانه ناموفق بود: '+(e.message||e))}};
 $('toggleCallMic').onclick=async()=>{if(!activeRoom)return;callMicOn=!callMicOn;await activeRoom.localParticipant.setMicrophoneEnabled(callMicOn);$('toggleCallMic').textContent=callMicOn?'خاموش‌کردن میکروفون':'روشن‌کردن میکروفون'};
 $('toggleCallCamera').onclick=async()=>{if(!activeRoom)return;callCameraOn=!callCameraOn;await activeRoom.localParticipant.setCameraEnabled(callCameraOn);$('toggleCallCamera').textContent=callCameraOn?'خاموش‌کردن کمره':'روشن‌کردن کمره'};
-function setupCallInbox(){if(callInboxChannel){db.removeChannel(callInboxChannel);callInboxChannel=null}if(!user)return;callInboxChannel=db.channel('azi-call-inbox-'+user.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'azi_app_calls',filter:'callee_id=eq.'+user.id},payload=>{if(payload.new?.status==='ringing')showIncomingCall(payload.new)}).subscribe()}
-
-function setupMessageRealtime(){if(messageChannel){db.removeChannel(messageChannel);messageChannel=null}if(!user){if(callInboxChannel){db.removeChannel(callInboxChannel);callInboxChannel=null}return}setupCallInbox();messageChannel=db.channel('azi-private-'+user.id).on('postgres_changes',{event:'*',schema:'public',table:'azi_app_messages'},()=>{if(user&&filter==='messages')loadMessages()}).subscribe()}
+async function syncCallInboxAndState(){
+ if(!user||!db||callPollBusy)return;
+ callPollBusy=true;
+ try{
+  if(activeCall){
+   const {data,error}=await db.from('azi_app_calls').select('*').eq('id',activeCall.id).maybeSingle();
+   if(error)throw error;
+   if(!data){await finishCall(false,'تماس دیگر در دسترس نیست');return}
+   activeCall=data;
+   if(['rejected','cancelled','ended','missed'].includes(data.status)){
+    await finishCall(false,data.status==='rejected'?'تماس رد شد':'تماس پایان یافت');return;
+   }
+   if(data.status==='accepted'){
+    stopRingtone();
+    if(!activeRoom&&!callConnecting)await joinLiveCall(data);
+   }
+  }else{
+   const {data,error}=await db.from('azi_app_calls').select('*').eq('callee_id',user.id).eq('status','ringing').order('created_at',{ascending:false}).limit(1).maybeSingle();
+   if(error)throw error;
+   if(data&&!activeCall)showIncomingCall(data);
+  }
+ }catch(e){console.warn('AZi call signaling sync:',e?.message||e)}
+ finally{callPollBusy=false}
+}
+function setupCallInbox(){
+ if(callInboxChannel){db.removeChannel(callInboxChannel);callInboxChannel=null}
+ if(callPollTimer){clearInterval(callPollTimer);callPollTimer=null}
+ if(!user)return;
+ callInboxChannel=db.channel('azi-call-inbox-'+user.id)
+  .on('postgres_changes',{event:'INSERT',schema:'public',table:'azi_app_calls',filter:'callee_id=eq.'+user.id},payload=>{if(payload.new?.status==='ringing'&&!activeCall)showIncomingCall(payload.new)})
+  .on('postgres_changes',{event:'UPDATE',schema:'public',table:'azi_app_calls',filter:'callee_id=eq.'+user.id},payload=>{if(activeCall?.id===payload.new?.id&&['rejected','cancelled','ended','missed'].includes(payload.new.status))finishCall(false,payload.new.status==='rejected'?'تماس رد شد':'تماس پایان یافت')})
+  .subscribe();
+ syncCallInboxAndState();
+ callPollTimer=setInterval(syncCallInboxAndState,2500);
+}
+function setupMessageRealtime(){
+ if(messageChannel){db.removeChannel(messageChannel);messageChannel=null}
+ if(!user){
+  if(callInboxChannel){db.removeChannel(callInboxChannel);callInboxChannel=null}
+  if(callPollTimer){clearInterval(callPollTimer);callPollTimer=null}
+  return;
+ }
+ setupCallInbox();
+ messageChannel=db.channel('azi-private-'+user.id).on('postgres_changes',{event:'*',schema:'public',table:'azi_app_messages'},()=>{if(user&&filter==='messages')loadMessages()}).subscribe()
+}
 window.toggleFollow=async id=>{if(!user){toast('برای دنبال‌کردن وارد حساب شوید');return}if(id===user.id)return;const already=followingIds.has(id);const result=already?await db.from('azi_app_follows').delete().eq('follower_id',user.id).eq('following_id',id):await db.from('azi_app_follows').insert({follower_id:user.id,following_id:id});if(result.error){toast(result.error.message);return}await loadFeed();toast(already?'دنبال‌کردن لغو شد':'کاربر دنبال شد')};
 window.toggleLike=async id=>{
  if(!user){toast('برای پسندیدن وارد حساب شوید');return}const p=posts.find(x=>x.id===id);if(!p)return;
@@ -231,8 +273,9 @@ window.toggleComments=id=>{const el=$('c'+id);if(el)el.style.display=el.style.di
 window.savePost=id=>{saved.has(id)?saved.delete(id):saved.add(id);localStorage.setItem('azi_saved',JSON.stringify([...saved]));render();toast(saved.has(id)?'پست ذخیره شد':'از ذخیره‌ها برداشته شد')};
 window.deletePost=async id=>{const p=posts.find(x=>x.id===id);if(!p||p.author_id!==user?.id)return;if(!confirm('این پست و نظرهای وابسته حذف شود؟'))return;const {error}=await db.from('azi_app_posts').delete().eq('id',id).eq('author_id',user.id);if(error){toast(error.message);return}await loadFeed();toast('پست حذف شد')};
 window.sharePost=async id=>{const p=posts.find(x=>x.id===id);if(!p)return;const text='AZi — '+p.body;try{if(navigator.share)await navigator.share({title:'AZi',text,url:location.href});else{await navigator.clipboard.writeText(text+' '+location.href);toast('متن و پیوند کاپی شد')}}catch(e){}};
+$('messengerQuickLink').onclick=(event)=>{event.preventDefault();filter='messages';document.querySelectorAll('.nav[data-filter]').forEach(x=>x.classList.toggle('active',x.dataset.filter==='messages'));activeChatId=null;$('startAudioCall').disabled=true;$('startVideoCall').disabled=true;loadMessages();render();};
 $('search').addEventListener('input',render);
-document.querySelectorAll('.nav[data-filter]').forEach(n=>n.onclick=()=>{filter=n.dataset.filter;document.querySelectorAll('.nav[data-filter]').forEach(x=>x.classList.toggle('active',x===n));if(filter==='messages'){activeChatId=null;$('startAudioCall').disabled=true;$('startVideoCall').disabled=true;loadMessages()}if(filter==='contacts')loadContacts();render()});$('contactsQuickButton').onclick=()=>{filter='contacts';document.querySelectorAll('.nav[data-filter]').forEach(x=>x.classList.toggle('active',x.dataset.filter==='contacts'));loadContacts();render()};$('contactsSearch').addEventListener('input',renderContacts);
+document.querySelectorAll('.nav[data-filter]').forEach(n=>n.onclick=(event)=>{event?.preventDefault?.();filter=n.dataset.filter;document.querySelectorAll('.nav[data-filter]').forEach(x=>x.classList.toggle('active',x===n));if(filter==='messages'){activeChatId=null;$('startAudioCall').disabled=true;$('startVideoCall').disabled=true;loadMessages()}if(filter==='contacts')loadContacts();render()});$('contactsQuickButton').onclick=()=>{filter='contacts';document.querySelectorAll('.nav[data-filter]').forEach(x=>x.classList.toggle('active',x.dataset.filter==='contacts'));loadContacts();render()};$('contactsSearch').addEventListener('input',renderContacts);
 $('theme').onclick=()=>{document.body.classList.toggle('dark');localStorage.setItem('azi_dark',document.body.classList.contains('dark'))};if(localStorage.getItem('azi_dark')==='true')document.body.classList.add('dark');
 $('about').onclick=()=>toast('AZi یک شبکهٔ اجتماعی مستقل است. پست‌ها و حساب‌ها با Supabase مدیریت می‌شوند.');
 async function start(){
