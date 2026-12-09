@@ -47,7 +47,7 @@ async function ensureChannel(id){
   if(status==='SUBSCRIBED')resolveJoin(true);
   else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status))rejectJoin(new Error('Private call channel failed. Check Realtime authorization and internet.'));
  });
- await entry.joined;return channel;
+ try{await entry.joined;return channel;}catch(error){state.channels.delete(id);try{await db().removeChannel(channel);}catch{}throw error;}
 }
 async function signal(event,details={}){
  const c=state.call;if(!c)throw new Error('No active call.');
@@ -136,7 +136,7 @@ function clearRing(){if(state.ringTimer)window.clearTimeout(state.ringTimer);sta
 async function onCallRow(payload){
  const row=payload?.new||payload?.old,u=user();if(!row||!u)return;
  if(payload.eventType==='INSERT'&&row.callee_id===u.id&&row.status==='ringing'){
-  if(state.call){if(state.call.id!==row.id){try{state.call={...row,role:'callee'};await ensureChannel(row.conversation_id);await signal('call_busy');}catch{}await cleanup();}return;}
+  if(state.call){if(state.call.id!==row.id){try{const ch=await ensureChannel(row.conversation_id);await ch.send({type:'broadcast',event:'call_busy',payload:{call_id:row.id,conversation_id:row.conversation_id,from:u.id,to:row.caller_id}});}catch(e){console.warn('Could not send busy signal:',e);}}return;}
   state.call={...row,role:'callee',phase:'ringing'};
   try{await ensureChannel(row.conversation_id);overlay('Incoming '+row.call_type+' call','Incoming call from your AZi contact.',true,row.call_type);await signal('call_ready');ringTimeout();}
   catch(e){setStatus('Incoming call could not connect: '+e.message);await finish('missed',false);}
@@ -218,6 +218,13 @@ function toggleCamera(){
  const track=state.localStream?.getVideoTracks()[0];if(!track)return;
  track.enabled=!track.enabled;$('callCamera').textContent=track.enabled?'Camera off':'Turn on camera';
 }
+async function pollActive(){
+ if(!state.call||!db())return;
+ const {data,error}=await db().from('azi_app_calls').select('*').eq('id',state.call.id).maybeSingle();
+ if(error){console.warn('Active call status poll failed:',error);return;}
+ if(!data){await cleanup();return;}
+ if(data.status!==state.call.status)await onCallRow({eventType:'UPDATE',new:data});
+}
 async function pollIncoming(){
  const u=user();if(!u||state.call||!db())return;
  const cutoff=new Date(Date.now()-60000).toISOString();
@@ -240,7 +247,7 @@ async function stop(){
 }
 function boot(){
  if(state.syncTimer)return;
- state.syncTimer=window.setInterval(()=>{syncChannels().catch(console.warn);if(!state.call)pollIncoming().catch(console.warn);},2500);
+ state.syncTimer=window.setInterval(()=>{syncChannels().catch(console.warn);if(state.call)pollActive().catch(console.warn);else pollIncoming().catch(console.warn);},2500);
  syncChannels().catch(console.warn);
 }
 window.AZI_CALLS={start,accept,enableAudio,toggleMute,toggleCamera,end:()=>finish(),stop,onCallRow};
