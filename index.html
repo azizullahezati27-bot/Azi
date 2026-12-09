@@ -7,6 +7,14 @@
 <title>AZi | Social Video Platform</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <style>
+#entryGate{position:fixed;inset:0;z-index:2000;overflow:auto;background:radial-gradient(ellipse at 15% 0%,#344b6288,transparent 45%),var(--bg);display:flex;align-items:center;justify-content:center;padding:22px}
+#entryGate.hidden{display:none!important}#entryCard{width:min(520px,100%);padding:22px;border:1px solid var(--line);border-radius:24px;background:linear-gradient(155deg,#172332,#111a26);box-shadow:var(--shadow)}
+#entryBrand{font-size:38px;font-weight:900;letter-spacing:4px;text-align:center;margin:4px 0 8px}#entryBrand span{color:var(--accent)}
+.oauth-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}.oauth-row button{min-width:0;padding:10px 5px;font-size:12px}
+.voice-comment-btn{min-width:42px;padding:10px;border:1px solid var(--line);border-radius:11px;background:var(--soft);color:var(--text)}.voice-comment-btn.recording{background:#713b45;color:#fff;border-color:#b45b69}
+.comment audio{display:block;width:min(280px,100%);height:38px;margin-top:8px}
+.notification-item{cursor:pointer}
+<style>
 .message-btn{background:var(--soft);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:6px 9px;font-size:11px}.message-btn:disabled{display:none}.message-bubble{max-width:85%;padding:9px 12px;border-radius:13px;margin:7px 0;line-height:1.7;overflow-wrap:anywhere}.message-mine{margin-right:auto;background:var(--accent2)}.message-theirs{margin-left:auto;background:var(--panel);border:1px solid var(--line)}
 :root{--bg:#f3f5f7;--panel:#fff;--text:#202b38;--muted:#778493;--line:#e4e9ee;--soft:#edf1f5;--accent:#536b83;--accent2:#d7e0e8;--danger:#b85c68;--shadow:0 12px 34px #1d30400b}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Tahoma,Arial,sans-serif;transition:background .2s,color .2s}body.dark{--bg:#111923;--panel:#1a2633;--text:#edf2f7;--muted:#a0adba;--line:#2c3947;--soft:#253342;--accent:#a9bacb;--accent2:#34485c;--shadow:0 12px 34px #0003}
@@ -117,6 +125,14 @@ html{scroll-behavior:auto!important}*,*::before,*::after{scroll-behavior:auto!im
 </style>
 </head>
 <body>
+<div id="entryGate"><div id="entryCard">
+ <div id="entryBrand">AZ<span>i</span></div>
+ <p style="text-align:center;color:var(--muted);line-height:1.8">وارد دنیای ویدئو و سازندگان AZi شوید.</p>
+ <div id="entryAuthMount"></div>
+ <div class="oauth-row"><button class="subbtn" id="oauthFacebook">Facebook</button><button class="subbtn" id="oauthTwitter">X / Twitter</button><button class="subbtn" id="oauthApple">Apple</button></div>
+ <button class="primary" id="continueGuest" style="width:100%;margin-top:12px">تماشای ویدئو به‌عنوان مهمان</button>
+ <div class="status" style="text-align:center">مهمان فقط ویدئوها را می‌بیند و نام سازندگان و نظر‌دهندگان برای او نمایش داده نمی‌شود.</div>
+</div></div>
 <header class="top"><button class="iconbtn" id="menuToggle" type="button" aria-label="Open AZi menu" title="Menu">☰</button><div class="brand">AZ<i>i</i></div><input id="search" class="search" placeholder="Search AZi..." aria-label="Search"><div class="top-actions"><a class="iconbtn" id="messengerQuickLink" href="#messages" title="AZi Messenger" aria-label="AZi Messenger" style="display:grid;place-items:center;text-decoration:none">✉</a><button class="iconbtn" id="contactsQuickButton" type="button" title="Contacts" aria-label="Contacts"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"></circle><path d="M3.5 19c.5-3 2.5-4.7 5.5-4.7s5 1.7 5.5 4.7"></path><path d="M16 5.2a3.1 3.1 0 0 1 0 5.9M17 14.5c2.1.6 3.3 2.1 3.6 4.5"></path></svg></button><span id="accountLabel" class="account-pill">Guest</span><button class="iconbtn" id="theme" title="Light/dark mode" aria-label="Light/dark mode">◐</button></div></header>
 <div class="layout">
 <aside class="left panel side">
@@ -173,7 +189,7 @@ const PRIVATE_TYPES=new Set(['image/jpeg','image/png','image/webp','image/gif','
 const SHARED_AUTH_STORAGE_KEY='sb-vwapnekvffclveogeqkm-auth-token';
 const db=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{storageKey:SHARED_AUTH_STORAGE_KEY,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id);
-let user=null,profile=null,posts=[],photoFile=null,filter='all',authMode='login',busy=false,followingIds=new Set(),activeChatId=null,messageRows=[],messageChannel=null,notificationChannel=null,notifications=[],voiceRecorder=null,voiceChunks=[],activeCall=null,activeRoom=null,callChannel=null,callInboxChannel=null,callMicOn=true,callCameraOn=true,callConnecting=false;
+let guestMode=false;let user=null,profile=null,posts=[],photoFile=null,filter='all',authMode='login',busy=false,followingIds=new Set(),activeChatId=null,messageRows=[],messageChannel=null,notificationChannel=null,notifications=[],voiceRecorder=null,voiceChunks=[],activeCall=null,activeRoom=null,callChannel=null,callInboxChannel=null,callMicOn=true,callCameraOn=true,callConnecting=false;
 let ringtoneTimer=null,ringtoneContext=null,callPollTimer=null,callPollBusy=false,callReconnectAt=0;
 window.addEventListener('offline',()=>{if(activeCall)$('callState').textContent='Internet connection lost. The call will reconnect when the network returns.'});
 window.addEventListener('online',()=>{if(activeCall)$('callState').textContent='Connection restored. LiveKit is recovering the call…'});
@@ -186,7 +202,7 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 function setBusy(v){busy=v;$('authSubmit').disabled=v;$('publish').disabled=v||!user;$('authSubmit').textContent=v?'Please wait':(authMode==='login'?'Sign in to AZi':'Create account')}
 function nameOf(){return profile?.display_name||user?.email?.split('@')[0]||'AZi User'}
 function updateAccount(){
- const logged=!!user; $('authPanel').classList.toggle('hidden',logged);
+ const logged=!!user; $('authPanel').classList.toggle('hidden',logged);if(logged){guestMode=false;entryGate.classList.add('hidden')}else if(!guestMode)entryGate.classList.remove('hidden');
  $('accountLabel').textContent=logged?nameOf():'Guest';
  $('sideName').textContent=logged?nameOf():'AZi Guest';$('sideState').textContent=logged?'Account active':'Sign in to publish';
  const initial=esc((nameOf()[0]||'A').toUpperCase());const avatar=profile?.avatar_url?'<img src="'+esc(profile.avatar_url)+'" alt="Profile photo" style="width:100%;height:100%;object-fit:cover;border-radius:50%">':initial;$('sideAvatar').innerHTML=avatar;$('composerAvatar').innerHTML=avatar;$('avatarFile').disabled=!logged;$('avatarHint').textContent=logged?'برای تغییر عکس، روی تصویر حساب بزنید':'';
@@ -194,6 +210,12 @@ function updateAccount(){
  $('postText').disabled=!logged;$('photo').disabled=!logged;$('publish').disabled=!logged;
  $('postText').placeholder=logged?'Share an idea, update, or moment…':'Sign in to create a post…';
 }
+const entryGate=$('entryGate');
+$('entryAuthMount').appendChild($('authPanel'));
+$('continueGuest').onclick=()=>{guestMode=true;entryGate.classList.add('hidden');render();toast('حالت مهمان: فقط تماشای محتوا')};
+function showEntryGate(){if(!user){guestMode=false;entryGate.classList.remove('hidden')}}
+async function oauthSignIn(provider){try{const {error}=await db.auth.signInWithOAuth({provider,options:{redirectTo:'https://azizullahezati27-bot.github.io/Azi/'}});if(error)throw error}catch(e){toast(e.message||'ورود اجتماعی ناموفق بود')}}
+$('oauthFacebook').onclick=()=>oauthSignIn('facebook');$('oauthTwitter').onclick=()=>oauthSignIn('twitter');$('oauthApple').onclick=()=>oauthSignIn('apple');
 function switchAuth(mode){authMode=mode;$('showLogin').className=mode==='login'?'primary':'subbtn';$('showSignup').className=mode==='signup'?'primary':'subbtn';$('authName').classList.toggle('hidden',mode!=='signup');$('authSubmit').textContent=mode==='login'?'ورود به AZi':'ایجاد حساب';$('authStatus').textContent=mode==='login'?'ایمیل و رمز عبور حساب خود را وارد کنید.':'ایمیل معتبر و رمز عبور حداقل ۶ حرفی وارد کنید. اگر تأیید ایمیل فعال باشد، پیام تأیید ارسال می‌شود.'}
 $('showLogin').onclick=()=>switchAuth('login');$('showSignup').onclick=()=>switchAuth('signup');
 $('forgotPassword').onclick=async()=>{const email=$('authEmail').value.trim();if(!email){toast('Enter your account email first');$('authEmail').focus();return}try{const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)throw error;$('authStatus').textContent='اگر این ایمیل در سیستم ثبت باشد، پیوند بازنشانی رمز برایتان ارسال می‌شود. صندوق ورودی و هرزنامه را بررسی کنید.';toast('درخواست بازنشانی رمز ارسال شد')}catch(e){toast(e.message||'ارسال پیوند ناموفق بود')}};
@@ -207,11 +229,11 @@ $('authSubmit').onclick=async()=>{
   if(authMode==='signup'){
    const display_name=$('authName').value.trim()||email.split('@')[0];
    const {data,error}=await db.auth.signUp({email,password,options:{data:{display_name},emailRedirectTo:'https://azizullahezati27-bot.github.io/Azi/'}});if(error)throw error;
-   if(data.session){user=data.user;await ensureProfile(display_name);updateAccount();await loadFeed();toast('Account created. You are now signed in to AZi.')}
+   if(data.session){user=data.user;guestMode=false;await ensureProfile(display_name);updateAccount();await loadFeed();toast('Account created. You are now signed in to AZi.')}
    else{$('authStatus').textContent='Account registered. Check your email for the confirmation link, then sign in.';toast('Confirmation link sent to your email')}
   }else{
    const {data,error}=await db.auth.signInWithPassword({email,password});if(error)throw error;
-   user=data.user;await ensureProfile();updateAccount();await loadFeed();toast('Signed in successfully')
+   user=data.user;guestMode=false;await ensureProfile();updateAccount();await loadFeed();toast('Signed in successfully')
   }
  }catch(e){$('authStatus').textContent=e.message||'Account operation failed';toast(e.message||'Account error')}finally{setBusy(false)}
 };
@@ -508,8 +530,8 @@ async function start(){
  if(!db){$('feed').innerHTML='<div class="panel empty">اتصال سرویس آنلاین بارگذاری نشد. لطفاً اتصال اینترنت و دسترسی CDN را بررسی کنید.</div>';return}
  const {data:{session}}=await db.auth.getSession();user=session?.user||null;
  if(user){try{const {data}=await db.from('azi_app_profiles').select('*').eq('id',user.id).maybeSingle();profile=data||null;if(!profile)await ensureProfile()}catch(e){toast('Could not load profile: '+e.message)}}
- updateAccount();await loadFeed();setupMessageRealtime();await refreshPushStatus();
- db.auth.onAuthStateChange((_event,session)=>{user=session?.user||null;profile=null;setTimeout(async()=>{if(user){try{const {data}=await db.from('azi_app_profiles').select('*').eq('id',user.id).maybeSingle();profile=data||null;if(!profile)await ensureProfile()}catch(e){toast(e.message)}}updateAccount();await loadFeed();setupMessageRealtime();await loadNotifications();await refreshPushStatus()},0)});
+ updateAccount();await loadFeed();setupMessageRealtime();await refreshPushStatus();if(!user)showEntryGate();
+ db.auth.onAuthStateChange((_event,session)=>{user=session?.user||null;profile=null;setTimeout(async()=>{if(user){try{const {data}=await db.from('azi_app_profiles').select('*').eq('id',user.id).maybeSingle();profile=data||null;if(!profile)await ensureProfile()}catch(e){toast(e.message)}}updateAccount();await loadFeed();setupMessageRealtime();await loadNotifications();await refreshPushStatus();if(!user)showEntryGate()},0)});
 }
 start();
 })();
