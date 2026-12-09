@@ -5,7 +5,7 @@ const SUPABASE_URL = 'https://vwapnekvffclveogeqkm.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_lrsWM95rZcWpuq1hN7a_wQ_pcQIObTV';
 const SHARED_AUTH_STORAGE_KEY = 'sb-vwapnekvffclveogeqkm-auth-token';
 const client = window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, { auth: { storageKey: SHARED_AUTH_STORAGE_KEY, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }) : null;
-const state = { user:null, conversations:[], activeConversationId:null, activePeer:null, realtime:null, searchTimer:null, call:null, callRoom:null, callJoining:false, callMuted:false, callCamera:false, callPollTimer:null };
+const state = { user:null, conversations:[], activeConversationId:null, activePeer:null, realtime:null, searchTimer:null, call:null, callRoom:null, callJoining:false, callMuted:false, callCamera:false, callPollTimer:null, callReconnectAt:0 };
 const toast = message => { const el=$('toast'); if(!el)return; el.textContent=message; el.classList.add('show'); clearTimeout(toast.timer); toast.timer=setTimeout(()=>el.classList.remove('show'),2800); };
 function authMessage(message,isError=false){$('authMessage').textContent=message;$('authMessage').style.color=isError?'#e58d99':'var(--accent2)';}
 function showApp(user){state.user=user;$('authScreen').hidden=true;document.querySelector('.app-shell').classList.remove('hidden');$('accountBtn').textContent=(user.user_metadata?.display_name||user.email||user.phone||'A').trim()[0].toUpperCase();loadTheme();startRealtime();}
@@ -16,7 +16,7 @@ async function submitAuth(){
  if(!identifier||!password){authMessage('ایمیل/شماره و رمز عبور را کامل کنید.',true);return;}
  if(password.length<6){authMessage('رمز عبور باید حداقل ۶ نویسه داشته باشد.',true);return;}
  const isEmail=identifier.includes('@');
- if(!isEmail&&!/^\\+[1-9]\\d{7,14}$/.test(identifier)){authMessage('شماره را با کد کشور وارد کنید؛ نمونه: +937XXXXXXXX',true);return;}
+ if(!isEmail&&!/^\+[1-9]\d{7,14}$/.test(identifier)){authMessage('شماره را با کد کشور وارد کنید؛ نمونه: +937XXXXXXXX',true);return;}
  $('authSubmit').disabled=true;$('authSubmit').textContent='در حال بررسی…';
  try{
   const {data,error}=await client.auth.signInWithPassword(isEmail?{email:identifier,password}:{phone:identifier,password});
@@ -55,7 +55,7 @@ async function loadConversations(){
  const [messages,media,calls]=await Promise.all([
   client.from('direct_messages').select('conversation_id').in('conversation_id',conversationIds).limit(1000),
   client.from('direct_message_media').select('conversation_id').in('conversation_id',conversationIds).limit(1000),
-  client.from('gaop_calls').select('conversation_id').in('conversation_id',conversationIds).limit(1000)
+  client.from('azi_app_calls').select('conversation_id').in('conversation_id',conversationIds).limit(1000)
  ]);
  const activityError=messages.error||media.error||calls.error;
  if(activityError){toast('بررسی سابقه پیام و تماس ناموفق بود: '+activityError.message);return;}
@@ -107,16 +107,27 @@ async function pollCallState(){
  if(!client||!state.user)return;
  try{
   if(state.call){
-   const {data,error}=await client.from('gaop_calls').select('*').eq('id',state.call.id).maybeSingle();
-   if(!error&&data&&data.status!==state.call.status)await handleCallRealtime({eventType:'UPDATE',new:data});
+   const {data,error}=await client.from('azi_app_calls').select('*').eq('id',state.call.id).maybeSingle();
+   if(error)throw error;
+   if(!data){await cleanupGaopCall(true);return;}
+   const previousStatus=state.call.status;
+   state.call={...state.call,...data};
+   if(data.status==='ringing'&&Date.now()-new Date(data.created_at).getTime()>60000){
+    const {error:updateError}=await client.from('azi_app_calls').update({status:'missed',ended_at:new Date().toISOString()}).eq('id',data.id).eq('status','ringing');
+    if(updateError)throw updateError;
+    await handleCallRealtime({eventType:'UPDATE',new:{...data,status:'missed'}});return;
+   }
+   if(data.status!==previousStatus)await handleCallRealtime({eventType:'UPDATE',new:data});
+   else if(data.status==='accepted'&&!state.callRoom&&!state.callJoining&&Date.now()-state.callReconnectAt>8000)await joinGaopCall();
    return;
   }
-  const cutoff=new Date(Date.now()-90*1000).toISOString();
-  const {data,error}=await client.from('gaop_calls').select('*').eq('callee_id',state.user.id).eq('status','ringing').gte('created_at',cutoff).order('created_at',{ascending:false}).limit(1).maybeSingle();
-  if(!error&&data)await handleCallRealtime({eventType:'INSERT',new:data});
+  const cutoff=new Date(Date.now()-60000).toISOString();
+  const {data,error}=await client.from('azi_app_calls').select('*').eq('callee_id',state.user.id).eq('status','ringing').gte('created_at',cutoff).order('created_at',{ascending:false}).limit(1).maybeSingle();
+  if(error)throw error;
+  if(data)await handleCallRealtime({eventType:'INSERT',new:data});
  }catch(error){console.warn('AZi call polling failed',error);}
 }
-function startRealtime(){if(!client||!state.user||state.realtime)return;state.realtime=client.channel('gaop-user-inbox').on('postgres_changes',{event:'INSERT',schema:'public',table:'direct_messages'},payload=>{loadConversations();if(payload.new.conversation_id===state.activeConversationId)renderMessage(payload.new);}).on('postgres_changes',{event:'INSERT',schema:'public',table:'direct_message_media'},payload=>{if(payload.new.conversation_id===state.activeConversationId)renderMedia(payload.new);loadConversations();}).on('postgres_changes',{event:'*',schema:'public',table:'gaop_calls'},payload=>handleCallRealtime(payload)).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){toast('اتصال زنده پیام‌ها قطع شد؛ بررسی تماس از مسیر جایگزین ادامه می‌یابد.');}});startCallPolling();}
+function startRealtime(){if(!client||!state.user||state.realtime)return;state.realtime=client.channel('gaop-user-inbox').on('postgres_changes',{event:'INSERT',schema:'public',table:'direct_messages'},payload=>{loadConversations();if(payload.new.conversation_id===state.activeConversationId)renderMessage(payload.new);}).on('postgres_changes',{event:'INSERT',schema:'public',table:'direct_message_media'},payload=>{if(payload.new.conversation_id===state.activeConversationId)renderMedia(payload.new);loadConversations();}).on('postgres_changes',{event:'*',schema:'public',table:'azi_app_calls'},payload=>handleCallRealtime(payload)).subscribe(status=>{if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){toast('اتصال زنده پیام‌ها قطع شد؛ بررسی تماس از مسیر جایگزین ادامه می‌یابد.');}});startCallPolling();}
 function renderMessage(message){
  const area=$('messagesArea');if(area.querySelector('[data-message-id="'+message.id+'"]'))return;
  const node=document.createElement('div');node.className='message-bubble'+(message.sender_id===state.user.id?' mine':'');node.dataset.messageId=message.id;
@@ -210,7 +221,7 @@ async function startGaopCall(type){
  const calleeId=state.conversations.find(c=>c.id===state.activeConversationId)?.peer?.id;
  if(!calleeId){toast('شناسه مخاطب پیدا نشد؛ فهرست را تازه کنید.');return;}
  try{
-  const {data,error}=await client.from('gaop_calls').insert({conversation_id:state.activeConversationId,caller_id:state.user.id,callee_id:calleeId,call_type:type,status:'ringing'}).select('*').single();
+  const {data,error}=await client.from('azi_app_calls').insert({conversation_id:state.activeConversationId,caller_id:state.user.id,callee_id:calleeId,call_type:type,status:'ringing'}).select('*').single();
   if(error)throw error;state.call=data;showCallOverlay(type==='video'?'تماس تصویری':'تماس صوتی','در حال زنگ‌زدن به '+(state.activePeer.display_name||state.activePeer.username)+'…');
  }catch(error){toast('شروع تماس ناموفق بود: '+(error.message||'خطای نامشخص'));}
 }
@@ -232,7 +243,7 @@ async function handleCallRealtime(payload){
 async function acceptGaopCall(){
  if(!state.call)return;
  if(state.call.status!=='accepted'){
-  const {data,error}=await client.from('gaop_calls').update({status:'accepted',accepted_at:new Date().toISOString()}).eq('id',state.call.id).eq('status','ringing').select('*').maybeSingle();
+  const {data,error}=await client.from('azi_app_calls').update({status:'accepted',accepted_at:new Date().toISOString()}).eq('id',state.call.id).eq('status','ringing').select('*').maybeSingle();
   if(error){toast('پذیرفتن تماس ناموفق بود: '+error.message);return;}
   if(!data){toast('تماس دیگر در حالت زنگ‌خوردن نیست؛ وضعیت را تازه کنید.');return;}
   state.call={...state.call,...data};
@@ -240,15 +251,17 @@ async function acceptGaopCall(){
  $('callAccept').hidden=true;$('callStatus').textContent='در حال ورود به اتاق تماس…';
  await joinGaopCall();
 }
+async function getLiveKitClient(){return await import('https://esm.sh/livekit-client@2.26.2');}
+function normalizeLiveKitServerUrl(value){const raw=String(value||'').trim();if(!raw)throw new Error('آدرس سرور تماس خالی است.');const candidate=/^https?:\\/\\//i.test(raw)?raw.replace(/^http:/i,'ws:').replace(/^https:/i,'wss:'):(/^(wss?|https?):\\/\\//i.test(raw)?raw:'wss://'+raw);const parsed=new URL(candidate);if(!['ws:','wss:'].includes(parsed.protocol)||!parsed.hostname)throw new Error('آدرس سرور تماس معتبر نیست.');return parsed.toString().replace(/\\/$/,'');}
 async function joinGaopCall(){
  if(state.callJoining||!state.call||state.callRoom)return;
  if(state.call.status!=='accepted'){toast('ابتدا تماس باید پذیرفته شود.');return;}
- state.callJoining=true;$('callAccept').hidden=true;$('callStatus').textContent='در حال اتصال به اتاق امن…';
+ state.callJoining=true;state.callReconnectAt=Date.now();$('callAccept').hidden=true;$('callStatus').textContent='در حال اتصال به اتاق امن…';
  let room=null;
  try{
-  const LiveKit=window.LivekitClient;
+  const LiveKit=await getLiveKitClient();
   if(!LiveKit?.Room||!LiveKit?.RoomEvent)throw new Error('کتابخانه LiveKit بارگذاری نشده است. صفحه را تازه کنید و دوباره تلاش کنید.');
-  const {data,error}=await client.functions.invoke('gaop-call-token',{body:{callId:state.call.id}});
+  const {data,error}=await client.functions.invoke('azi-app-call-token',{body:{callId:state.call.id}});
   if(error)throw new Error('دریافت مجوز اتاق تماس: '+(error.message||'ناموفق'));
   if(!data?.serverUrl||!data?.token||!data?.roomName)throw new Error(data?.error||'اطلاعات اتاق تماس کامل نیست.');
   room=new LiveKit.Room({adaptiveStream:true,dynacast:true});
@@ -259,12 +272,15 @@ async function joinGaopCall(){
    if(connectionState==='reconnecting')$('callStatus').textContent='ارتباط ناپایدار است؛ اتصال دوباره…';
    if(connectionState==='connected')$('callStatus').textContent='به اتاق تماس وصل شدید؛ در انتظار مخاطب…';
   });
+  room.on(LiveKit.RoomEvent.Reconnecting,()=>{$('callStatus').textContent='شبکه ناپایدار است؛ تماس دوباره وصل می‌شود…';});
+  room.on(LiveKit.RoomEvent.Reconnected,()=>{$('callStatus').textContent='اتصال تماس بازیابی شد.';});
   room.on(LiveKit.RoomEvent.ParticipantConnected,()=>{$('callStatus').textContent='تماس برقرار است';});
   room.on(LiveKit.RoomEvent.TrackSubscribed,(track,publication,participant)=>{
    const el=track.attach();el.dataset.callTrack='remote';
    el.className=track.kind===LiveKit.Track.Kind.Video?'call-video':'call-audio';
-   if(track.kind===LiveKit.Track.Kind.Audio){el.autoplay=true;el.playsInline=true;}
+   if(track.kind===LiveKit.Track.Kind.Audio){el.autoplay=true;el.playsInline=true;el.muted=false;el.volume=1;}
    $('callRemoteStage').appendChild(el);
+   el.play?.().catch(()=>{$('callStatus').textContent='برای شنیدن صدا، دکمهٔ فعال‌سازی صدا را بزنید.';});
    $('callStatus').textContent='تماس برقرار است';
   });
   room.on(LiveKit.RoomEvent.TrackUnsubscribed,(track)=>track.detach().forEach(el=>el.remove()));
@@ -275,7 +291,8 @@ async function joinGaopCall(){
    $('callAccept').hidden=false;
    if(reason)console.warn('AZi LiveKit disconnected:',reason);
   });
-  await room.connect(data.serverUrl,data.token,{autoSubscribe:true});
+  await room.connect(normalizeLiveKitServerUrl(data.serverUrl),data.token,{autoSubscribe:true,maxRetries:2,websocketTimeout:30000,peerConnectionTimeout:30000});
+  await room.startAudio().catch(()=>{});
   if(state.call.call_type==='video'){
    await room.localParticipant.setCameraEnabled(true);
    state.callCamera=true;$('callCamera').textContent='دوربین خاموش';
@@ -294,6 +311,15 @@ async function joinGaopCall(){
   $('callAccept').hidden=false;
   toast('اتصال اتاق تماس ناموفق بود: '+reason);
  }finally{state.callJoining=false;}
+}
+async function enableCallAudio(){
+ if(!state.callRoom)return;
+ try{
+  await state.callRoom.startAudio();
+  const elements=$('callRemoteStage').querySelectorAll('audio,video');
+  for(const el of elements){if(el.tagName==='AUDIO'){el.muted=false;el.volume=1;}await el.play().catch(()=>{});}
+  $('callStatus').textContent='پخش صدای تماس فعال شد.';
+ }catch(error){toast('فعال‌سازی صدا ناموفق بود: '+(error.message||error));}
 }
 async function toggleCallMute(){
  if(!state.callRoom)return;
@@ -314,7 +340,7 @@ async function cleanupGaopCall(clearRecord=true){
 async function endGaopCall(){
  const call=state.call;if(!call){await cleanupGaopCall();return;}
  const nextStatus=call.status==='ringing'?(call.caller_id===state.user.id?'cancelled':'rejected'):'ended';
- const {error}=await client.from('gaop_calls').update({status:nextStatus,ended_at:new Date().toISOString()}).eq('id',call.id);
+ const {error}=await client.from('azi_app_calls').update({status:nextStatus,ended_at:new Date().toISOString()}).eq('id',call.id).in('status',['ringing','accepted']);
  if(error)toast('پایان تماس روی سرور ثبت نشد: '+error.message);
  await cleanupGaopCall();
 }
@@ -324,7 +350,7 @@ function loadTheme(){const saved=localStorage.getItem('azi-messenger-theme')||lo
 $('authSubmit').addEventListener('click',submitAuth);$('authPassword').addEventListener('keydown',e=>{if(e.key==='Enter')submitAuth();});
 $('accountBtn').addEventListener('click',async()=>{if(!client)return;await client.auth.signOut();showAuth();authMessage('از حساب خارج شدید.');});
 $('newChatBtn').addEventListener('click',openModal);$('createChatBtn').addEventListener('click',searchPeople);$('newContactName').addEventListener('input',()=>{clearTimeout(state.searchTimer);state.searchTimer=setTimeout(searchPeople,450);});$('cancelModal').addEventListener('click',closeModal);$('modalClose').addEventListener('click',closeModal);$('modalBackdrop').addEventListener('click',e=>{if(e.target===$('modalBackdrop'))closeModal();});
-$('sendBtn').addEventListener('click',sendMessage);$('messageInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage();}});$('fileBtn').addEventListener('click',()=>{$('fileInput').accept='image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.txt';$('fileInput').click();});$('imageBtn').addEventListener('click',()=>{$('fileInput').accept='image/*,video/*';$('fileInput').click();});$('fileInput').addEventListener('change',async e=>{const file=e.target.files[0];e.target.value='';await uploadMedia(file);});$('recordBtn').addEventListener('click',toggleRecording);$('locationBtn').addEventListener('click',shareLocation);$('audioCallBtn').addEventListener('click',()=>startGaopCall('audio'));$('videoCallBtn').addEventListener('click',()=>startGaopCall('video'));$('callAccept').addEventListener('click',acceptGaopCall);$('callMute').addEventListener('click',toggleCallMute);$('callCamera').addEventListener('click',toggleCallCamera);$('callEnd').addEventListener('click',endGaopCall);$('callClose').addEventListener('click',endGaopCall);$('detailsBtn').addEventListener('click',()=>toast('شناسه مخاطب: @'+(state.activePeer?.username||'')));$('themeBtn').addEventListener('click',()=>{document.body.classList.toggle('dark');localStorage.setItem('azi-messenger-theme',document.body.classList.contains('dark')?'dark':'light');});$('searchInput').addEventListener('input',renderContactList);
+$('sendBtn').addEventListener('click',sendMessage);$('messageInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage();}});$('fileBtn').addEventListener('click',()=>{$('fileInput').accept='image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.txt';$('fileInput').click();});$('imageBtn').addEventListener('click',()=>{$('fileInput').accept='image/*,video/*';$('fileInput').click();});$('fileInput').addEventListener('change',async e=>{const file=e.target.files[0];e.target.value='';await uploadMedia(file);});$('recordBtn').addEventListener('click',toggleRecording);$('locationBtn').addEventListener('click',shareLocation);$('audioCallBtn').addEventListener('click',()=>startGaopCall('audio'));$('videoCallBtn').addEventListener('click',()=>startGaopCall('video'));$('callAccept').addEventListener('click',acceptGaopCall);$('callEnableAudio').addEventListener('click',enableCallAudio);$('callMute').addEventListener('click',toggleCallMute);$('callCamera').addEventListener('click',toggleCallCamera);$('callEnd').addEventListener('click',endGaopCall);$('callClose').addEventListener('click',endGaopCall);$('detailsBtn').addEventListener('click',()=>toast('شناسه مخاطب: @'+(state.activePeer?.username||'')));$('themeBtn').addEventListener('click',()=>{document.body.classList.toggle('dark');localStorage.setItem('azi-messenger-theme',document.body.classList.contains('dark')?'dark':'light');});$('searchInput').addEventListener('input',renderContactList);
 async function init(){
  loadTheme();if(!client){authMessage('اتصال Supabase در دسترس نیست.',true);return;}
  const {data:{session},error}=await client.auth.getSession();if(error){authMessage(error.message,true);return;}
