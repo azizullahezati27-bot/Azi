@@ -122,6 +122,7 @@ async function start(type){
   const {data,error}=await db.from('azi_app_calls').insert({conversation_id:conversationId,caller_id:user.id,callee_id:activeChatId,call_type:type,status:'ringing'}).select('*').single();
   if(error)throw error;activeCall={...data,_role:'caller'};
   if(type==='video'){el('localCallVideo').srcObject=stream;el('localCallVideo').style.display='block';}
+  el('toggleCallCamera').style.display=type==='video'?'inline-flex':'none';el('incomingCallActions').classList.add('hidden');el('activeCallActions').classList.remove('hidden');
   status('در انتظار پاسخ کاربر…');startRingtone('outgoing');ring();
  }catch(e){console.error('AZi WebRTC start failed:',e);toast('شروع تماس ناموفق بود: '+(e.message||e));await cleanup();}
 }
