@@ -23,7 +23,7 @@ const db=window.supabase?.createClient(URL,KEY,{auth:{storageKey:'sb-vwapnekvffc
 const $=id=>document.getElementById(id);let user=null,reportId=null;
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function message(s){$('status').textContent=s}
-async function loadVideos(){
+async function loadVideos(options={}){\n const previousY=window.scrollY;const anchorId=options.anchorId||null;const anchorBefore=(anchorId&&document.querySelector('[data-video-card=\"'+anchorId+'\"]'))||[...document.querySelectorAll('#videos .card')].find(el=>el.getBoundingClientRect().bottom>0);const anchorTop=anchorBefore?.getBoundingClientRect().top??null;
  if(!db){message('AZi could not connect to Supabase. Check your internet connection.');return}
  $('videos').innerHTML='';message('Loading public videos…');
  try{
