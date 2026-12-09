@@ -191,6 +191,16 @@ html{scroll-behavior:auto!important}*,*::before,*::after{scroll-behavior:auto!im
 #themePicker{position:relative!important;left:auto!important;bottom:auto!important;margin:10px 0 0;padding:10px 0 0;border-top:1px solid var(--line)}
 #themePickerOptions{position:static!important;margin-top:9px;box-shadow:none!important}
 @media(max-width:650px){.azi-grid{grid-template-columns:1fr}#contactsList{grid-template-columns:repeat(2,minmax(0,1fr))}#callOverlay>.panel{height:96dvh!important;padding:12px!important}#remoteCallMedia{min-height:220px!important}.post-actions .action{font-size:10px!important;padding:7px 1px!important}}
+</style><style id="azi-contact-and-call-polish">
+#activeCallActions #toggleCallMic{display:none!important}
+#activeCallActions #toggleCallCamera{font-size:0!important}
+#activeCallActions #toggleCallCamera::before{content:"▣";font-size:22px}
+#activeCallActions #enableCallAudio{font-size:0!important}
+#activeCallActions #enableCallAudio::before{content:"☎";font-size:22px}
+#activeCallActions #endCall{font-size:0!important}
+#activeCallActions #endCall::before{content:"●";font-size:22px}
+#activeCallActions button{width:64px;min-width:64px!important;height:58px;min-height:58px!important;border-radius:17px!important}
+#activeCallActions{gap:18px!important}
 </style></head>
 <body>
 <div id="entryGate"><div id="entryCard">
@@ -674,6 +684,6 @@ $('profileAvatar')?.addEventListener('click',()=>{const src=$('profileAvatar').q
 $('contactsList')?.addEventListener('click',async e=>{const card=e.target.closest('[data-contact-profile]');if(!card)return;activeProfileId=card.dataset.contactProfile;const {data:{user}}=await db.auth.getUser();const {data:p,error}=await db.from('azi_app_profiles').select('id,display_name,surname,bio,avatar_url,cover_photo_url,is_private').eq('id',activeProfileId).maybeSingle();if(error||!p){alert('This profile is unavailable.');return}$('contactProfileName').textContent=[p.display_name,p.surname].filter(Boolean).join(' ');$('contactProfileBio').textContent=p.bio||'';$('contactProfileCover').style.backgroundImage=p.cover_photo_url?'url("'+p.cover_photo_url.replace(/["\\]/g,'')+'")':'linear-gradient(120deg,#dce6f0,#fff)';$('contactProfileHistory').textContent='Loading message history…';$('contactProfileViewer').classList.add('open');if(user){const {data}=await db.from('azi_app_messages').select('sender_id,body,created_at').or('and(sender_id.eq.'+user.id+',recipient_id.eq.'+p.id+'),and(sender_id.eq.'+p.id+',recipient_id.eq.'+user.id+')').order('created_at',{ascending:false}).limit(6);$('contactProfileHistory').innerHTML=data?.length?'<b>Recent messages</b>'+data.reverse().map(m=>'<p>'+esc(m.sender_id===user.id?'You: ':'Them: ')+esc(m.body||'Attachment')+'</p>').join(''):'No previous messages.'}});
 $('closeContactProfile').onclick=()=>$('contactProfileViewer').classList.remove('open');$('contactProfileMessage').onclick=()=>{if(!activeProfileId)return;$('contactProfileViewer').classList.remove('open');window.openChat?.(activeProfileId)};
 document.querySelector('.left')?.appendChild($('themePicker'));
-window.addEventListener('DOMContentLoaded',()=>{});
+window.addEventListener('DOMContentLoaded',()=>{});setTimeout(async()=>{try{const {data:{user}}=await db.auth.getUser();if(!user)return;const {data:p,error}=await db.from('azi_app_profiles').select('*').eq('id',user.id).maybeSingle();if(error)throw error;window.__AZI_PROFILE=p||{};if(!p?.display_name||!p?.surname||!p?.birthday||!p?.bio)openEditor()}catch(e){console.warn('AZi profile completeness check:',e.message)}},1800);
 })();
 </script></body></html>
