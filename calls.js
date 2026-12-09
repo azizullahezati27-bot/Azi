@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 const channels=new Map();
-let localStream=null,remoteStream=null,remoteElement=null,pc=null,pendingIce=[],ringTimer=null,readyTimer=null,iceServers=null,restarting=false;
+let localStream=null,remoteStream=null,remoteElement=null,pc=null,pendingIce=[],ringTimer=null,readyTimer=null,iceServers=null,iceExpiresAt=0,restarting=false;
 const STUN=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}];
 const el=id=>document.getElementById(id);
 function status(s){el('callState').textContent=s;}
@@ -9,10 +9,10 @@ function overlay(show){el('callOverlay').classList.toggle('hidden',!show);}
 function clearRing(){if(ringTimer)clearTimeout(ringTimer);ringTimer=null;if(readyTimer){clearInterval(readyTimer);readyTimer=null;}}
 function ring(){clearRing();ringTimer=setTimeout(()=>{if(activeCall?.status==='ringing')finish(true,'Call was unanswered','missed');},45000);}
 async function getIce(){
- if(iceServers)return iceServers;
- try{const {data,error}=await db.functions.invoke('azi-webrtc-ice');if(error)throw error;if(Array.isArray(data?.iceServers)&&data.iceServers.length){iceServers=data.iceServers;if(!data.turnConfigured)console.info('AZi WebRTC: TURN is not configured; restrictive networks may block calls.');return iceServers;}}
+ if(iceServers&&Date.now()<iceExpiresAt-60000)return iceServers;
+ try{const {data,error}=await db.functions.invoke('azi-webrtc-ice');if(error)throw error;if(Array.isArray(data?.iceServers)&&data.iceServers.length){iceServers=data.iceServers;iceExpiresAt=data.credentialExpiresAt?data.credentialExpiresAt*1000:Date.now()+300000;if(!data.turnConfigured)console.info('AZi WebRTC: TURN is not configured; restrictive networks may block calls.');return iceServers;}}
  catch(e){console.warn('AZi ICE config unavailable; STUN fallback:',e);}
- iceServers=STUN;return iceServers;
+ iceServers=STUN;iceExpiresAt=Date.now()+300000;return iceServers;
 }
 function channelTopic(id){if(!/^[0-9a-f-]{36}$/i.test(String(id||'')))throw new Error('Invalid private conversation ID.');return 'azi-call:'+id;}
 async function ensureChannel(conversationId){
@@ -94,7 +94,7 @@ async function restart(force=false){
  catch(e){status('بازیابی تماس ناموفق بود: '+e.message)}finally{setTimeout(()=>{restarting=false},2500);}
 }
 async function onIncoming(row){
- if(!row?.conversation_id){toast('این تماس قدیمی است و کانال خصوصی ندارد.');return;}
+ if(!row?.conversation_id){if(row?.id&&row.status==='ringing')await db.from('azi_app_calls').update({status:'missed',ended_at:new Date().toISOString()}).eq('id',row.id).eq('status','ringing');toast('تماس قدیمی بدون گفتگوی خصوصی بسته شد.');return;}
  if(activeCall){if(activeCall.id!==row.id){try{const ch=await ensureChannel(row.conversation_id);await ch.send({type:'broadcast',event:'call_busy',payload:{call_id:row.id,conversation_id:row.conversation_id,from:user.id,to:row.caller_id}})}catch(e){console.warn(e)}}return;}
  activeCall={...row,_role:'callee'};stopRingtone();
  try{await ensureChannel(row.conversation_id);el('callTitle').textContent=row.call_type==='video'?'تماس تصویری ورودی':'تماس صوتی ورودی';status('تماس ورودی از کاربر AZi');el('incomingCallActions').classList.remove('hidden');el('activeCallActions').classList.add('hidden');el('toggleCallCamera').style.display=row.call_type==='video'?'inline-flex':'none';el('localCallVideo').style.display='none';el('remoteCallMedia').innerHTML='<span style="color:#fff">تماس ورودی از کاربر AZi</span>';overlay(true);startRingtone();ring();send('call_ready').catch(e=>console.warn(e));readyTimer=setInterval(()=>{if(activeCall?._role==='callee'&&activeCall.status==='ringing')send('call_ready').catch(()=>{});else{clearInterval(readyTimer);readyTimer=null;}},1400);}
