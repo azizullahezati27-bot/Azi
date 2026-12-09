@@ -383,8 +383,66 @@ async function renderFriends(){
  if(filter!=='friends')return;
  $('friendsList').innerHTML=list.length?'<div style="display:grid;gap:9px">'+list.map(p=>'<div class="panel" style="padding:11px;display:flex;align-items:center;gap:10px"><div class="avatar small">'+esc((p.display_name||'A')[0].toUpperCase())+'</div><div style="flex:1"><b>'+esc(p.display_name||'AZi User')+'</b><div class="muted">دوستی دوطرفه در AZi</div></div><button class="subbtn" onclick="contactMessage(\''+p.id+'\')">پیام</button></div>').join('')+'</div>':'<div class="empty">هنوز دوستی دوطرفه ندارید. وقتی شما و کاربر دیگری یکدیگر را دنبال کنید، اینجا نمایش داده می‌شوید.</div>';
 }
+let videoItems=[];
+async function loadVideos(){
+ const host=$('videoFeed');if(!host)return;
+ host.innerHTML='<div class="empty">در حال بارگذاری ویدئوها…</div>';
+ let query=db.from('azi_user_videos').select('id,user_id,object_path,title,description,visibility,mime_type,created_at,views_count').eq('visibility','public').order('created_at',{ascending:false}).limit(60);
+ if(user)query=db.from('azi_user_videos').select('id,user_id,object_path,title,description,visibility,mime_type,created_at,views_count').or('visibility.eq.public,user_id.eq.'+user.id).order('created_at',{ascending:false}).limit(60);
+ const {data,error}=await query;
+ if(error){host.innerHTML='<div class="empty">ویدئوها بارگذاری نشدند: '+esc(error.message)+'</div>';return}
+ const rows=data||[];videoItems=[];
+ for(const v of rows){const {data:file,error:fileError}=await db.storage.from('aziwish-user-videos').createSignedUrl(v.object_path,3600);if(fileError)continue;videoItems.push({...v,video_url:file.signedUrl})}
+ $('videoCount').textContent=videoItems.length+' ویدئو';
+ if(!videoItems.length){host.innerHTML='<div class="empty">هنوز ویدئوی عمومی برای تماشا وجود ندارد.</div>';return}
+ const ids=videoItems.map(v=>v.id);
+ const [lr,cr]=await Promise.all([db.from('azi_video_likes').select('video_id,user_id').in('video_id',ids),db.from('azi_video_comments').select('id,video_id,user_id,body,audio_url,created_at').in('video_id',ids).order('created_at',{ascending:true})]);
+ if(lr.error||cr.error){host.innerHTML='<div class="empty">تعامل‌های ویدئو بارگذاری نشدند.</div>';return}
+ const likes=lr.data||[],comments=cr.data||[],profileIds=[...new Set([...videoItems.map(v=>v.user_id),...comments.map(x=>x.user_id)])];let people={};
+ if(!guestMode&&profileIds.length){const {data:ps}=await db.from('azi_app_profiles').select('id,display_name').in('id',profileIds);(ps||[]).forEach(p=>people[p.id]=p.display_name)}
+ host.innerHTML=videoItems.map(v=>{
+  const vl=likes.filter(x=>x.video_id===v.id),vc=comments.filter(x=>x.video_id===v.id),liked=!!user&&vl.some(x=>x.user_id===user.id);
+  return '<article class="post"><div class="posthead"><div class="meta"><b>'+esc(guestMode?'AZi Creator':(people[v.user_id]||'سازنده AZi'))+'</b><div class="muted">'+new Date(v.created_at).toLocaleDateString('fa-IR')+'</div></div></div><video controls playsinline preload="metadata" src="'+esc(v.video_url)+'" style="width:100%;max-height:70vh;background:#000;border-radius:14px;margin-top:12px"></video><h3>'+esc(v.title||'ویدئوی AZi')+'</h3><p class="posttext">'+esc(v.description||'')+'</p><div class="post-actions"><button class="action '+(liked?'liked':'')+'" onclick="toggleVideoLike(\''+v.id+'\')">♡ پسندیدن · '+vl.length+'</button><button class="action" onclick="toggleVideoComments(\''+v.id+'\')">▤ نظرها · '+vc.length+'</button></div><div id="videoComments'+v.id+'" class="commentbox" style="display:none">'+vc.map(x=>'<div class="comment"><b>'+esc(guestMode?'عضو AZi':(people[x.user_id]||'کاربر AZi'))+':</b> '+esc(x.body||'')+(x.audio_url?'<audio controls preload="none" src="'+esc(x.audio_url)+'"></audio>':'')+'</div>').join('')+'<div style="display:flex;gap:7px;margin-top:9px"><input id="videoCommentInput'+v.id+'" placeholder="نظر خود را بنویسید…" '+(!user?'disabled':'')+'><button class="voice-comment-btn" id="videoVoice'+v.id+'" onclick="recordVideoVoiceComment(\''+v.id+'\')" '+(!user?'disabled':'')+'>🎙</button><button class="primary" onclick="addVideoComment(\''+v.id+'\')" '+(!user?'disabled':'')+'>ارسال</button></div></div></article>'
+ }).join('');
+}
+window.toggleVideoLike=async id=>{
+ if(!user){toast('برای پسندیدن ویدئو وارد حساب شوید');return}
+ const {data:existing,error:readError}=await db.from('azi_video_likes').select('video_id').eq('video_id',id).eq('user_id',user.id).maybeSingle();
+ if(readError){toast(readError.message);return}
+ const result=existing?await db.from('azi_video_likes').delete().eq('video_id',id).eq('user_id',user.id):await db.from('azi_video_likes').insert({video_id:id,user_id:user.id});
+ if(result.error)toast(result.error.message);else loadVideos();
+};
+window.toggleVideoComments=id=>{const el=$('videoComments'+id);if(el)el.style.display=el.style.display==='block'?'none':'block'};
+window.addVideoComment=async id=>{
+ if(!user){toast('برای نظر دادن وارد حساب شوید');return}
+ const input=$('videoCommentInput'+id),body=input?.value.trim();if(!body)return;
+ const {error}=await db.from('azi_video_comments').insert({video_id:id,user_id:user.id,body});
+ if(error){toast(error.message);return}await loadVideos();const el=$('videoComments'+id);if(el)el.style.display='block';
+};
+window.recordVideoVoiceComment=async id=>{
+ if(!user){toast('برای نظر صوتی وارد حساب شوید');return}
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){toast('ضبط صوت پشتیبانی نمی‌شود');return}
+ const button=$('videoVoice'+id);if(voiceRecorder?.state==='recording'){voiceRecorder.stop();return}
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:true}),mime=['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4'].find(x=>MediaRecorder.isTypeSupported(x))||'';
+  const recorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined),chunks=[];voiceRecorder=recorder;button.classList.add('recording');button.textContent='■';
+  recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data)};
+  recorder.onstop=async()=>{
+   button.classList.remove('recording');button.textContent='🎙';stream.getTracks().forEach(t=>t.stop());if(!chunks.length)return;
+   try{
+    const blob=new Blob(chunks,{type:recorder.mimeType||'audio/webm'});if(blob.size>8*1024*1024)throw new Error('صوت بیش از ۸ مگابایت است');
+    const ext=blob.type.includes('ogg')?'ogg':blob.type.includes('mp4')?'m4a':'webm',path=user.id+'/voice/'+crypto.randomUUID()+'.'+ext;
+    const {error:up}=await db.storage.from(BUCKET).upload(path,blob,{contentType:blob.type});if(up)throw up;
+    const audio_url=db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+    const {error}=await db.from('azi_video_comments').insert({video_id:id,user_id:user.id,body:'',audio_url});if(error)throw error;
+    await loadVideos();const el=$('videoComments'+id);if(el)el.style.display='block';toast('نظر صوتی ویدئو ثبت شد');
+   }catch(e){toast(e.message||'ثبت نظر صوتی ناموفق بود')}
+  };
+  recorder.start();toast('ضبط صدا آغاز شد؛ برای پایان دوباره آیکون را بزنید');setTimeout(()=>{if(recorder.state==='recording')recorder.stop()},60000);
+ }catch(e){toast('دسترسی میکروفون داده نشد: '+e.message)}
+};
 function render(){
- const inMessages=filter==='messages'&&!!user;const inContacts=filter==='contacts';const inFriends=filter==='friends';const inNotifications=filter==='notifications';const inShare=filter==='share';$('messagesPanel').classList.toggle('hidden',!inMessages);$('contactsPanel').classList.toggle('hidden',!inContacts);$('friendsPanel').classList.toggle('hidden',!inFriends);$('notificationsPanel').classList.toggle('hidden',!inNotifications);$('sharePanel').classList.toggle('hidden',!inShare);$('composer').classList.toggle('hidden',inMessages||inContacts||inFriends||inNotifications||inShare);$('feed').classList.toggle('hidden',inMessages||inContacts||inFriends||inNotifications||inShare);if(inFriends)renderFriends();const showProfile=filter==='profile'&&!!user;$('profileSummary').classList.toggle('hidden',!showProfile);if(showProfile){$('profileTitle').textContent=profile?.display_name||nameOf();$('profileEmail').textContent=user.email||'';$('profileBio').textContent=profile?.bio||'هنوز معرفی کوتاهی نوشته نشده است.';const mine=posts.filter(p=>p.author_id===user.id);$('profileStats').textContent='تعداد پست‌ها: '+mine.length+' · عضو AZi از '+new Date(profile?.created_at||user.created_at).toLocaleDateString('fa-IR');$('profileAvatar').innerHTML=profile?.avatar_url?'<img src="'+esc(profile.avatar_url)+'" alt="Profile photo" style="width:100%;height:100%;object-fit:cover;border-radius:50%">':esc((nameOf()[0]||'A').toUpperCase())}
+ const inVideos=filter==='videos';const inMessages=filter==='messages'&&!!user;const inContacts=filter==='contacts';const inFriends=filter==='friends';const inNotifications=filter==='notifications';const inShare=filter==='share';$('videosPanel').classList.toggle('hidden',!inVideos);if(inVideos)loadVideos();$('messagesPanel').classList.toggle('hidden',!inMessages);$('contactsPanel').classList.toggle('hidden',!inContacts);$('friendsPanel').classList.toggle('hidden',!inFriends);$('notificationsPanel').classList.toggle('hidden',!inNotifications);$('sharePanel').classList.toggle('hidden',!inShare);$('composer').classList.toggle('hidden',inVideos||inMessages||inContacts||inFriends||inNotifications||inShare);$('feed').classList.toggle('hidden',inMessages||inContacts||inFriends||inNotifications||inShare);if(inFriends)renderFriends();const showProfile=filter==='profile'&&!!user;$('profileSummary').classList.toggle('hidden',!showProfile);if(showProfile){$('profileTitle').textContent=profile?.display_name||nameOf();$('profileEmail').textContent=user.email||'';$('profileBio').textContent=profile?.bio||'هنوز معرفی کوتاهی نوشته نشده است.';const mine=posts.filter(p=>p.author_id===user.id);$('profileStats').textContent='تعداد پست‌ها: '+mine.length+' · عضو AZi از '+new Date(profile?.created_at||user.created_at).toLocaleDateString('fa-IR');$('profileAvatar').innerHTML=profile?.avatar_url?'<img src="'+esc(profile.avatar_url)+'" alt="Profile photo" style="width:100%;height:100%;object-fit:cover;border-radius:50%">':esc((nameOf()[0]||'A').toUpperCase())}
  const q=$('search').value.trim().toLocaleLowerCase();
  const list=posts.filter(p=>(filter==='all'||(filter==='following'&&followingIds.has(p.author_id))||(filter==='photos'&&p.image_url)||(filter==='saved'&&saved.has(p.id))||(filter==='profile'&&user&&p.author_id===user.id))&&(!q||(p.body+' '+p.author).toLocaleLowerCase().includes(q)));
  $('feed').innerHTML=list.length?list.map(p=>{
