@@ -354,7 +354,7 @@ async function loadFeed(){
   const {data,error}=await db.from('azi_app_posts').select('id,author_id,body,image_url,created_at').order('created_at',{ascending:false}).limit(100);if(error)throw error;
   posts=data||[];
   const ids=[...new Set(posts.map(p=>p.author_id))];
-  let profiles={};if(ids.length){const {data:ps,error:pe}=await db.from('azi_app_profiles').select('id,display_name,surname,avatar_url,cover_photo_url,bio,is_private').in('id',ids);if(pe)throw pe;(ps||[]).forEach(p=>profiles[p.id]=p)}
+  let profiles={};if(ids.length){const {data:ps,error:pe}=await db.from('azi_app_profiles').select('id,display_name,surname,avatar_url,cover_photo_url,bio,is_private').in('id',ids);if(pe)throw pe;for(const p of (ps||[])){if(p.avatar_url)p.avatar_url=await window.AZI_SIGN_MEDIA(p.avatar_url);profiles[p.id]=p}}
   const postIds=posts.map(p=>p.id);let likes={},comments={},commentAuthors={};
   if(postIds.length){
    const [lr,cr]=await Promise.all([db.from('azi_app_post_likes').select('post_id,user_id').in('post_id',postIds),db.from('azi_app_comments').select('id,post_id,author_id,body,audio_url,audio_mime_type,created_at').in('post_id',postIds).order('created_at',{ascending:true})]);
