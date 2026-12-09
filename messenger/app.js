@@ -286,7 +286,8 @@ async function joinGaopCall(){
   room.on(LiveKit.RoomEvent.TrackUnsubscribed,(track)=>track.detach().forEach(el=>el.remove()));
   room.on(LiveKit.RoomEvent.Disconnected,(reason)=>{
    if(state.callRoom!==room||!state.call)return;
-   $('callStatus').textContent='ارتباط اتاق قطع شد؛ برای اتصال دوباره تلاش کنید.';
+   state.callRoom=null;
+   $('callStatus').textContent='ارتباط اتاق قطع شد؛ تلاش خودکار برای اتصال دوباره ادامه دارد.';
    $('callAccept').textContent='تلاش دوباره';
    $('callAccept').hidden=false;
    if(reason)console.warn('AZi LiveKit disconnected:',reason);
