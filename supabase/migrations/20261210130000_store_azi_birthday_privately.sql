@@ -1,0 +1,1 @@
+alter table public.profile_private_details add column if not exists birthday date; alter table public.azi_app_profiles drop column if exists birthday;
