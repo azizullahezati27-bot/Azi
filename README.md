@@ -16,7 +16,7 @@ After GitHub Pages is enabled for the `main` branch with `/(root)`, open:
 - Online public feed with text and image posts
 - Image upload to the `azi-app-media` Storage bucket (JPEG, PNG, WebP, GIF; max 5 MB)
 - Likes, comments, saved posts, search, share, and deleting your own posts
-- Mutual-follow friends list and live notifications for AZi likes, comments, and new followers
+- Mutual-follow friends list and live notifications for AZi likes, comments, new followers, and private messages
 - Light and dark themes
 - Row Level Security policies on AZi app tables and media uploads
 
