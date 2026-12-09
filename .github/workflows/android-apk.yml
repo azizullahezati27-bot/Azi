@@ -19,6 +19,9 @@ on:
       - "package-lock.json"
       - "capacitor.config.json"
       - "index.html"
+      - "calls.js"
+      - "messenger/**"
+      - "supabase/functions/azi-webrtc-ice/**"
       - "www/**"
       - ".github/workflows/android-apk.yml"
 
