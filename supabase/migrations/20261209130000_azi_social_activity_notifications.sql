@@ -4,7 +4,7 @@ alter table public.azi_notifications
   drop constraint if exists azi_notifications_notification_type_check;
 alter table public.azi_notifications
   add constraint azi_notifications_notification_type_check
-  check (notification_type in ('friend_request','friend_accepted','direct_message','app_like','app_comment','app_follow'));
+  check (notification_type in ('friend_request','friend_accepted','direct_message','app_like','app_comment','app_follow','app_message'));
 
 create or replace function public.azi_app_notify_post_owner()
 returns trigger
@@ -91,8 +91,39 @@ drop trigger if exists azi_app_follow_notification on public.azi_app_follows;
 create trigger azi_app_follow_notification after insert on public.azi_app_follows
 for each row execute function public.azi_app_notify_new_follower();
 
+create or replace function public.azi_app_notify_new_message()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_actor_name text;
+begin
+  if new.sender_id = new.recipient_id then return new; end if;
+  select coalesce(p.display_name, 'یک کاربر AZi') into v_actor_name
+    from public.azi_app_profiles p where p.id = new.sender_id;
+  insert into public.azi_notifications(user_id, actor_id, notification_type, entity_id, title, body)
+  values (
+    new.recipient_id,
+    case when exists (select 1 from public.profiles p where p.id = new.sender_id)
+      then new.sender_id else null end,
+    'app_message',
+    new.id,
+    'پیام خصوصی جدید',
+    coalesce(v_actor_name, 'یک کاربر AZi') || ' برای شما پیام فرستاد.'
+  );
+  return new;
+end;
+$$;
+
+drop trigger if exists azi_app_message_notification on public.azi_app_messages;
+create trigger azi_app_message_notification after insert on public.azi_app_messages
+for each row execute function public.azi_app_notify_new_message();
+
 revoke all on function public.azi_app_notify_post_owner() from public, anon, authenticated;
 revoke all on function public.azi_app_notify_new_follower() from public, anon, authenticated;
+revoke all on function public.azi_app_notify_new_message() from public, anon, authenticated;
 
 grant select, update, delete on public.azi_notifications to authenticated;
 alter table public.azi_notifications enable row level security;
