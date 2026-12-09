@@ -21,14 +21,24 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const authorization = req.headers.get("Authorization");
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const publishableKey = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+  let publishableKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
+  if (!publishableKey) {
+    try {
+      const keys = JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") || "{}");
+      publishableKey = keys.default || "";
+    } catch {
+      publishableKey = "";
+    }
+  }
   if (!authorization || !supabaseUrl || !publishableKey) return json({ error: "Unauthorized" }, 401);
 
+  const token = authorization.toLowerCase().startsWith("bearer ") ? authorization.slice(7).trim() : authorization.trim();
+  if (!token) return json({ error: "Unauthorized" }, 401);
   const supabase = createClient(supabaseUrl, publishableKey, {
-    global: { headers: { Authorization: authorization } },
+    global: { headers: { Authorization: "Bearer " + token } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const { data: { user }, error } = await supabase.auth.getUser();
+  const { data: { user }, error } = await supabase.auth.getUser(token);
   if (error || !user || user.is_anonymous) return json({ error: "A verified AZi account is required." }, 401);
 
   const stunUrls = (Deno.env.get("STUN_URLS") || "stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302")
