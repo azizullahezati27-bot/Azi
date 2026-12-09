@@ -252,7 +252,7 @@ async function acceptGaopCall(){
  await joinGaopCall();
 }
 async function getLiveKitClient(){return await import('https://esm.sh/livekit-client@2.26.2');}
-function normalizeLiveKitServerUrl(value){const raw=String(value||'').trim();if(!raw)throw new Error('آدرس سرور تماس خالی است.');const candidate=/^https?:\\/\\//i.test(raw)?raw.replace(/^http:/i,'ws:').replace(/^https:/i,'wss:'):(/^(wss?|https?):\\/\\//i.test(raw)?raw:'wss://'+raw);const parsed=new URL(candidate);if(!['ws:','wss:'].includes(parsed.protocol)||!parsed.hostname)throw new Error('آدرس سرور تماس معتبر نیست.');return parsed.toString().replace(/\\/$/,'');}
+function normalizeLiveKitServerUrl(value){const raw=String(value||'').trim();if(!raw)throw new Error('آدرس سرور تماس خالی است.');const candidate=/^https?:\/\//i.test(raw)?raw.replace(/^http:/i,'ws:').replace(/^https:/i,'wss:'):(/^(wss?|https?):\/\//i.test(raw)?raw:'wss://'+raw);const parsed=new URL(candidate);if(!['ws:','wss:'].includes(parsed.protocol)||!parsed.hostname)throw new Error('آدرس سرور تماس معتبر نیست.');return parsed.toString().replace(/\/$/,'');}
 async function joinGaopCall(){
  if(state.callJoining||!state.call||state.callRoom)return;
  if(state.call.status!=='accepted'){toast('ابتدا تماس باید پذیرفته شود.');return;}
