@@ -13,7 +13,7 @@ header{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-c
 </head>
 <body>
 <header><a class="brand" href="./">AZ<span>i</span></a><div style="display:flex;gap:8px;align-items:center"><span id="account" class="status">Checking account…</span><a class="btn" href="./">Home</a></div></header>
-<main class="wrap"><section class="intro"><div><h1 style="margin:0">AZi Videos</h1><p>Discover public videos shared by the AZi community.</p></div><button id="refresh" class="btn">Refresh videos</button></section><div id="status" class="status" role="status">Loading public videos…</div><section id="videos" class="grid"></section></main>
+<main class="wrap"><section class="intro"><div><h1 style="margin:0">AZi Videos</h1><p>Discover public videos shared by the AZi community.</p></div><button id="refresh" class="btn">Refresh videos</button></section><section class="card" style="margin-bottom:18px"><h2 style="margin:0 0 8px;font-size:18px">Publish a video</h2><p class="date">MP4, WebM or MOV · Maximum 50 MB. You must be signed in.</p><form id="uploadForm"><label for="videoFile">Choose video</label><input id="videoFile" type="file" accept="video/mp4,video/webm,video/quicktime" required style="display:block;width:100%;margin:9px 0 13px;color:var(--muted)"><label for="videoTitle">Video title</label><input id="videoTitle" type="text" maxlength="120" required placeholder="Give your video a title" style="display:block;width:100%;padding:11px;margin:7px 0 12px;background:var(--soft);border:1px solid var(--line);border-radius:10px;color:var(--text)"><label for="videoDescription">Description (optional)</label><textarea id="videoDescription" maxlength="2000" placeholder="Describe your video…" style="display:block;width:100%;min-height:76px;padding:11px;margin:7px 0 12px;background:var(--soft);border:1px solid var(--line);border-radius:10px;color:var(--text)"></textarea><label for="videoVisibility">Who can watch?</label><select id="videoVisibility" style="display:block;width:100%;padding:11px;margin:7px 0 12px;background:var(--soft);border:1px solid var(--line);border-radius:10px;color:var(--text)"><option value="public">Public</option><option value="private">Only me</option></select><button id="uploadButton" class="btn primary" type="submit" disabled>Sign in to publish</button><p id="uploadStatus" class="status" role="status">Sign in on the Home page to publish your video.</p></form></section><div id="status" class="status" role="status">Loading public videos…</div><section id="videos" class="grid"></section></main>
 <section id="reportDialog" class="dialog" role="dialog" aria-modal="true" aria-labelledby="reportTitle"><div class="box"><h3 id="reportTitle" style="margin:0 0 8px">Report this video</h3><p class="status">Your report is private and sent to the AZi moderation team.</p><label for="reason">Reason</label><select id="reason"><option value="spam">Spam or misleading content</option><option value="harassment">Harassment or bullying</option><option value="hate">Hateful or abusive content</option><option value="violence">Violent or dangerous content</option><option value="sexual">Sexual or inappropriate content</option><option value="privacy">Privacy violation</option><option value="copyright">Copyright concern</option><option value="other">Other</option></select><label for="details">Additional details (optional)</label><textarea id="details" maxlength="1000" placeholder="Add context for the review team…"></textarea><div class="right"><button id="cancel" class="btn">Cancel</button><button id="submit" class="btn primary">Submit report</button></div></div></section>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -47,7 +47,36 @@ $('videos').addEventListener('click',e=>{const b=e.target.closest('[data-report]
 $('cancel').onclick=closeReport;$('reportDialog').addEventListener('click',e=>{if(e.target===$('reportDialog'))closeReport()});
 $('submit').onclick=async()=>{if(!user||!reportId)return;const b=$('submit');b.disabled=true;b.textContent='Submitting…';try{const {error}=await db.rpc('azi_submit_content_report',{p_target_type:'video',p_target_id:reportId,p_reason:$('reason').value,p_details:$('details').value.trim()||null});if(error)throw error;closeReport();message('Video report submitted privately. Thank you.')}catch(e){message(e.message||'Report could not be submitted.')}finally{b.disabled=false;b.textContent='Submit report'}};
 $('refresh').onclick=loadVideos;
-async function start(){if(!db){message('Supabase client failed to load.');return}const {data:{session}}=await db.auth.getSession();user=session?.user||null;$('account').textContent=user?(user.email||'Signed in'):'Guest';await loadVideos();db.auth.onAuthStateChange((_event,session)=>{user=session?.user||null;$('account').textContent=user?(user.email||'Signed in'):'Guest'})}
+$('uploadForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ if(!user){$('uploadStatus').textContent='Sign in on the Home page before publishing.';return}
+ const file=$('videoFile').files?.[0],title=$('videoTitle').value.trim();
+ if(!file||!title){$('uploadStatus').textContent='Choose a video and enter a title.';return}
+ const allowed=['video/mp4','video/webm','video/quicktime'];
+ if(!allowed.includes(file.type)){ $('uploadStatus').textContent='Unsupported format. Choose MP4, WebM or MOV.';return }
+ if(file.size>50*1024*1024){$('uploadStatus').textContent='The video exceeds the 50 MB limit.';return}
+ const button=$('uploadButton');button.disabled=true;button.textContent='Uploading…';$('uploadStatus').textContent='Uploading your video securely…';
+ const ext=file.type==='video/mp4'?'mp4':file.type==='video/webm'?'webm':'mov';
+ const objectPath=user.id+'/'+crypto.randomUUID()+'.'+ext;
+ let uploaded=false;
+ try{
+  const {error:uploadError}=await db.storage.from(BUCKET).upload(objectPath,file,{contentType:file.type,upsert:false});
+  if(uploadError)throw uploadError;
+  uploaded=true;
+  const {error:rowError}=await db.from('azi_user_videos').insert({
+   user_id:user.id,object_path:objectPath,title,
+   description:$('videoDescription').value.trim()||null,
+   visibility:$('videoVisibility').value,mime_type:file.type,file_size:file.size
+  });
+  if(rowError)throw rowError;
+  $('uploadForm').reset();$('uploadStatus').textContent='Video published successfully.';
+  await loadVideos();
+ }catch(err){
+  if(uploaded){const {error:cleanupError}=await db.storage.from(BUCKET).remove([objectPath]);if(cleanupError)console.warn('AZi upload cleanup:',cleanupError.message)}
+  $('uploadStatus').textContent='Upload failed: '+(err.message||'Please try again.');
+ }finally{button.disabled=!user;button.textContent='Publish video'}
+});
+async function start(){if(!db){message('Supabase client failed to load.');return}const {data:{session}}=await db.auth.getSession();user=session?.user||null;$('account').textContent=user?(user.email||'Signed in'):'Guest';$('uploadButton').disabled=!user;$('uploadButton').textContent=user?'Publish video':'Sign in to publish';$('uploadStatus').textContent=user?'Your video will be uploaded to your AZi account.':'Sign in on the Home page to publish your video.';await loadVideos();db.auth.onAuthStateChange((_event,session)=>{user=session?.user||null;$('account').textContent=user?(user.email||'Signed in'):'Guest';$('uploadButton').disabled=!user;$('uploadButton').textContent=user?'Publish video':'Sign in to publish';$('uploadStatus').textContent=user?'Your video will be uploaded to your AZi account.':'Sign in on the Home page to publish your video.'})}
 start();
 })();
 </script>
