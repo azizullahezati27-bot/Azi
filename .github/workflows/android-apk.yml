@@ -73,6 +73,20 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
+      - name: Use separate install ID to avoid old APK signature conflict
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("android/app/build.gradle")
+          s = p.read_text()
+          s, count = re.subn(r'applicationId ["\\']app\\.azi\\.mobile["\\']', 'applicationId "app.azi.mobile.next"', s, count=1)
+          if count != 1:
+              raise SystemExit("Could not safely set the separate Android application ID")
+          p.write_text(s)
+          print("Configured app.azi.mobile.next so the old AZi app remains installed.")
+          PY
+
       - name: Enable Android microphone and camera for WebRTC audio/video calling
         run: |
           python3 - <<'PY'
@@ -116,7 +130,7 @@ jobs:
               print(s)
               raise SystemExit("Could not safely set Android versionCode/versionName")
           p.write_text(s)
-          print("Configured versionCode=9, versionName=1.0.9")
+          print("Configured versionCode=10, versionName=1.1.0")
           PY
 
       - name: Build debug APK
@@ -128,7 +142,7 @@ jobs:
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: AZi-Android-debug-1-v1.0.9
+          name: AZi-Android-install-fix-v1.1.0
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
