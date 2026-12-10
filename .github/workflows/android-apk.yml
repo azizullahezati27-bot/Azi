@@ -1,4 +1,5 @@
 name: Build AZi Main Android APK
+# Rebuild trigger after Capacitor appId config fix
 
 on:
   workflow_dispatch:
