@@ -70,22 +70,18 @@ jobs:
       - name: Ensure Capacitor web directory exists
         run: mkdir -p www && test -f www/index.html
 
-      - name: Generate Android project
-        run: npx cap add android
-
-      - name: Use separate install ID to avoid old APK signature conflict
+      - name: Generate Android project with separate install ID
         run: |
           python3 - <<'PY'
+          import json
           from pathlib import Path
-          import re
-          p = Path("android/app/build.gradle")
-          s = p.read_text()
-          s, count = re.subn(r'applicationId ["\\']app\\.azi\\.mobile["\\']', 'applicationId "app.azi.mobile.next"', s, count=1)
-          if count != 1:
-              raise SystemExit("Could not safely set the separate Android application ID")
-          p.write_text(s)
-          print("Configured app.azi.mobile.next so the old AZi app remains installed.")
+          p = Path("capacitor.config.json")
+          config = json.loads(p.read_text())
+          config["appId"] = "app.azi.mobile.next"
+          p.write_text(json.dumps(config, indent=2) + "\\n")
+          print("Configured app.azi.mobile.next before Android project generation.")
           PY
+          npx cap add android
 
       - name: Enable Android microphone and camera for WebRTC audio/video calling
         run: |
