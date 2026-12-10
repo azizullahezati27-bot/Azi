@@ -78,7 +78,7 @@ jobs:
           p = Path("capacitor.config.json")
           config = json.loads(p.read_text())
           config["appId"] = "app.azi.mobile.next"
-          p.write_text(json.dumps(config, indent=2) + "\\n")
+          p.write_text(json.dumps(config, indent=2) + "\n")
           print("Configured app.azi.mobile.next before Android project generation.")
           PY
           npx cap add android
