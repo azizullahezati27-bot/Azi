@@ -192,3 +192,4 @@ el('endCall').onclick=()=>finish(true,'Call ended');el('enableCallAudio').onclic
 el('toggleCallMic').onclick=toggleMic;el('toggleCallCamera').onclick=toggleCamera;
 if(user)setup();
 })();
+// Android build trigger: Capacitor configuration fix is ready.
